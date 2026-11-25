@@ -134,14 +134,13 @@ Call `window.toolManager.registerTool(tool, options)` with `naturalLanguagePrope
 - **`naturalLanguageProperties.title`** (optional): Short human-readable label for user-agent UI (recommended to localize to `navigator.language`).
 - **`naturalLanguageProperties.description`** (required, non-empty): Natural language description telling agents what the tool does and when to call it.
 - **`naturalLanguageProperties.inputSchema` / `outputSchema`** (required): JSON-serializable objects describing the expected input and output using [JSON Schema](https://json-schema.org/draft/2020-12/json-schema-core.html).
-- **`naturalLanguageProperties.annotations`** (optional): Behavioral hints in [`ToolAnnotations`](https://webmachinelearning.github.io/webmcp/#dictdef-toolannotations) (all default to `false`):
+- **`naturalLanguageProperties.annotations`** (optional): Behavioral hints in [`ToolAnnotations`](https://webmachinelearning.github.io/webmcp/#dictdef-toolannotations). Each one defaults to `"unknown"`, so agents can tell a hint the author left out apart from one they chose:
 
-| Annotation | Meaning when `true` |
+| Annotation | Values |
 |---|---|
-| `readOnlyHint` | The tool only reads data and does not modify state. |
-| `untrustedContentHint` | The tool's output includes data the page author considers untrusted. |
-| `consequentialHint` | Executing the tool causes significant, real-world, or non-reversible side effects (e.g. booking a flight, transferring funds). |
-| `debugging` | Intended for developer tooling/debugging rather than end-user interactions. |
+| `effectHint` | `"none"`: the tool only reads data and does not modify state. `"modifies"`: the tool changes state, but nothing significant (e.g. adding an item to a cart). `"consequential"`: executing the tool causes significant, real-world, or non-reversible side effects (e.g. buying the items in a cart, transferring funds). |
+| `outputTrustHint` | `"trusted"`: the page author vouches for the tool's output. `"untrusted"`: the tool's output includes data the page author considers untrusted. |
+| `audienceHint` | `"user"`: intended for end-user interactions. `"developer"`: intended for developer tooling, such as debugging or testing. |
 
 ```js
 await window.toolManager.registerTool({
@@ -164,7 +163,7 @@ await window.toolManager.registerTool({
       },
       required: ["checkoutUrl"],
     },
-    annotations: { consequentialHint: true },
+    annotations: { effectHint: "consequential" },
   },
   async execute({ copies, pageSize = "Letter" }) {
     const checkoutUrl = await startPrintCheckout({ copies, pageSize });
@@ -305,7 +304,7 @@ Currently, `Tool#execute()` is scoped to documents in the same traversable navig
 
 ### 1. Interactive Web App with Dynamic Tools for a Browser Agent
 
-Register tools that reflect the current view, update the visible UI when called, and mark irreversible actions with `consequentialHint`:
+Register tools that reflect the current view, update the visible UI when called, and mark irreversible actions with `effectHint: "consequential"`:
 
 ```js
 let editorToolsController = null;
@@ -371,7 +370,7 @@ function leaveDesignEditor() {
         properties: { matchCount: { type: "integer" } },
         required: ["matchCount"],
       },
-      annotations: { readOnlyHint: true },
+      annotations: { effectHint: "none" },
     },
     execute({ category, maxPriceUsd }) {
       if (maxPriceUsd !== undefined && maxPriceUsd <= 0) {

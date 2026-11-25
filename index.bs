@@ -287,17 +287,14 @@ A <dfn>local pending tool execution</dfn> is a [=struct=] with the following [=s
 An <dfn>annotations</dfn> is a [=struct=] with the following [=struct/items=]:
 
 <dl dfn-for="annotations">
-  : <dfn>read-only hint</dfn>
-  :: a [=boolean=], initially false.
+  : <dfn>effect hint</dfn>
+  :: a {{ToolEffect}}, initially {{ToolEffect/"unknown"}}.
 
-  : <dfn>untrusted content hint</dfn>
-  :: a [=boolean=], initially false.
+  : <dfn>output trust hint</dfn>
+  :: a {{ToolOutputTrust}}, initially {{ToolOutputTrust/"unknown"}}.
 
-  : <dfn>consequential hint</dfn>
-  :: a [=boolean=], initially false.
-
-  : <dfn>debugging</dfn>
-  :: a [=boolean=], initially false.
+  : <dfn>audience hint</dfn>
+  :: a {{ToolAudience}}, initially {{ToolAudience/"unknown"}}.
 </dl>
 
 A <dfn>serialized tool value</dfn> is a tool's input or result, in the form in which it travels
@@ -1199,19 +1196,15 @@ are:
       :: null if |nlp|'s {{NaturalLanguageProperties/annotations}} does not [=map/exist=].
          Otherwise, an [=annotations=] with the following [=struct/items=]:
 
-         : [=annotations/read-only hint=]
-         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s {{ToolAnnotations/readOnlyHint}}
+         : [=annotations/effect hint=]
+         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s {{ToolAnnotations/effectHint}}
 
-         : [=annotations/untrusted content hint=]
+         : [=annotations/output trust hint=]
          :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s
-            {{ToolAnnotations/untrustedContentHint}}
+            {{ToolAnnotations/outputTrustHint}}
 
-         : [=annotations/consequential hint=]
-         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s
-            {{ToolAnnotations/consequentialHint}}
-
-         : [=annotations/debugging=]
-         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s {{ToolAnnotations/debugging}}
+         : [=annotations/audience hint=]
+         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s {{ToolAnnotations/audienceHint}}
 
 1. If |tool owner| is not [=Document/fully active=], then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
@@ -1377,11 +1370,29 @@ dictionary NaturalLanguageProperties {
   ToolAnnotations annotations;
 };
 
+enum ToolEffect {
+  "unknown",
+  "none",
+  "modifies",
+  "consequential"
+};
+
+enum ToolOutputTrust {
+  "unknown",
+  "trusted",
+  "untrusted"
+};
+
+enum ToolAudience {
+  "unknown",
+  "user",
+  "developer"
+};
+
 dictionary ToolAnnotations {
-  boolean readOnlyHint = false;
-  boolean untrustedContentHint = false;
-  boolean consequentialHint = false;
-  boolean debugging = false;
+  ToolEffect effectHint = "unknown";
+  ToolOutputTrust outputTrustHint = "unknown";
+  ToolAudience audienceHint = "unknown";
 };
 
 dictionary ToolExecuteCallbackOptions {
@@ -1452,21 +1463,76 @@ The {{NaturalLanguageProperties}} dictionary describes a tool to [=agents=]:
   </dd>
 </dl>
 
-The {{ToolAnnotations}} dictionary provides optional metadata about a tool:
+The {{ToolAnnotations}} dictionary provides optional metadata about a tool. Each member defaults to
+"<code>unknown</code>", which means that the author did not say anything about that aspect of the
+tool. This is different from the author explicitly choosing one of the other values.
 
 <dl class="domintro">
-  : <code><var ignore>annotations</var>["{{ToolAnnotations/readOnlyHint}}"]</code>
-  :: If true, indicates that the tool does not modify any state and only reads data. This hint can help [=agents=] make decisions about when it is safe to call the tool.
+  : <code><var ignore>annotations</var>["{{ToolAnnotations/effectHint}}"]</code>
+  :: A {{ToolEffect}} value that describes the effect of executing the tool. This hint can help
+     [=agents=] decide when it is safe to call the tool, and when to ask the user for confirmation
+     first.
 
-  : <code><var ignore>annotations</var>["{{ToolAnnotations/untrustedContentHint}}"]</code>
-  :: If true, indicates that the tool's output contains data that is untrusted, from the perspective of the author registering the tool.
+  : <code><var ignore>annotations</var>["{{ToolAnnotations/outputTrustHint}}"]</code>
+  :: A {{ToolOutputTrust}} value that describes whether the author trusts the data in the tool's
+     output.
 
-  : <code><var ignore>annotations</var>["{{ToolAnnotations/consequentialHint}}"]</code>
-  :: If true, indicates that executing the tool will result in consequential actions that are significant, real-world, or non-reversible, e.g., booking a flight or transferring money.
-
-  : <code><var ignore>annotations</var>["{{ToolAnnotations/debugging}}"]</code>
-  :: If true, indicates that the tool is intended for debugging and developer tooling rather than end-user interactions.
+  : <code><var ignore>annotations</var>["{{ToolAnnotations/audienceHint}}"]</code>
+  :: A {{ToolAudience}} value that describes who the tool is intended for.
 </dl>
+
+The {{ToolEffect}} enum has the following values:
+
+<dl dfn-type=enum-value dfn-for=ToolEffect>
+  : <dfn>"unknown"</dfn>
+  :: The author did not describe the tool's effect.
+
+  : <dfn>"none"</dfn>
+  :: The tool only reads data, and does not modify any state. For example, a tool that searches a
+     product catalog.
+
+  : <dfn>"modifies"</dfn>
+  :: The tool modifies state, but the change is not significant and can be easily undone. For
+     example, a tool that adds an item to a shopping cart.
+
+  : <dfn>"consequential"</dfn>
+  :: The tool's effects are significant, real-world, or non-reversible. For example, a tool that
+     purchases the items in a shopping cart, books a flight, or transfers money.
+</dl>
+
+The {{ToolOutputTrust}} enum has the following values:
+
+<dl dfn-type=enum-value dfn-for=ToolOutputTrust>
+  : <dfn>"unknown"</dfn>
+  :: The author did not describe whether the tool's output is trusted.
+
+  : <dfn>"trusted"</dfn>
+  :: The author vouches for the data in the tool's output.
+
+  : <dfn>"untrusted"</dfn>
+  :: The tool's output contains data that is untrusted, from the perspective of the author
+     registering the tool. For example, content written by other users of the site.
+</dl>
+
+The {{ToolAudience}} enum has the following values:
+
+<dl dfn-type=enum-value dfn-for=ToolAudience>
+  : <dfn>"unknown"</dfn>
+  :: The author did not describe who the tool is intended for.
+
+  : <dfn>"user"</dfn>
+  :: The tool is intended for end-user interactions.
+
+  : <dfn>"developer"</dfn>
+  :: The tool is intended for developer tooling, such as debugging or testing, rather than end-user
+     interactions.
+</dl>
+
+Note: When a hint is "<code>unknown</code>", [=agents=] can apply their own defaults. For
+example, a cautious [=agent=] might treat a tool whose {{ToolAnnotations/effectHint}} is
+{{ToolEffect/"unknown"}} as if it were {{ToolEffect/"consequential"}}, and a tool whose
+{{ToolAnnotations/outputTrustHint}} is {{ToolOutputTrust/"unknown"}} as if it were
+{{ToolOutputTrust/"untrusted"}}.
 
 <h4 id="tool-execute-callback-options">ToolExecuteCallbackOptions Dictionary</h4>
 
@@ -1816,14 +1882,12 @@ To <dfn>apply tool definitions</dfn> given a {{ToolSource}} |toolSource|, a {{Do
       :: null if |properties| is null, or if |properties|'s [=natural language
          properties/annotations=] is null. Otherwise, the result of [=converted to a
          JavaScript value|converting to a JavaScript value=], in |realm|, a
-         {{ToolAnnotations}} dictionary whose {{ToolAnnotations/readOnlyHint}} is
-         |properties|'s [=natural language properties/annotations=]'s [=annotations/read-only
-         hint=], {{ToolAnnotations/untrustedContentHint}} is |properties|'s [=natural
-         language properties/annotations=]'s [=annotations/untrusted content hint=],
-         {{ToolAnnotations/consequentialHint}} is |properties|'s [=natural language
-         properties/annotations=]'s [=annotations/consequential hint=], and
-         {{ToolAnnotations/debugging}} is |properties|'s [=natural language
-         properties/annotations=]'s [=annotations/debugging=].
+         {{ToolAnnotations}} dictionary whose {{ToolAnnotations/effectHint}} is |properties|'s
+         [=natural language properties/annotations=]'s [=annotations/effect hint=],
+         {{ToolAnnotations/outputTrustHint}} is |properties|'s [=natural language
+         properties/annotations=]'s [=annotations/output trust hint=], and
+         {{ToolAnnotations/audienceHint}} is |properties|'s [=natural language
+         properties/annotations=]'s [=annotations/audience hint=].
 
       : [=Tool/has natural language properties=]
       :: false if |properties| is null; otherwise true.
@@ -2706,8 +2770,8 @@ Many of the risks associated with these baseline capabilities—such as indirect
 untrusted web content, cross-origin data correlation, and unauthorized actions within an
 authenticated session—apply broadly to any [=agent=] operating on the web on a user's behalf,
 regardless of whether a site exposes WebMCP tools. While WebMCP provides protocol-level boundaries
-and semantic hints ({{ToolAnnotations/readOnlyHint}}, {{ToolAnnotations/consequentialHint}},
-{{ToolAnnotations/untrustedContentHint}}), a malicious site can omit or misrepresent those hints.
+and semantic hints ({{ToolAnnotations/effectHint}}, {{ToolAnnotations/outputTrustHint}}), a
+malicious site can omit or misrepresent those hints.
 
 Preventing an [=agent=] from being manipulated by an untrusted site or inappropriately disclosing
 cross-origin data is primarily the responsibility of the [=agent=]'s own security model rather than
@@ -3366,7 +3430,7 @@ maximums**, measured in Unicode [=code points=], across {{NaturalLanguagePropert
 
 **Threats addressed:** [[#prompt-injection]] ([[#output-injection-attacks]])
 
-**How:** A boolean {{ToolAnnotations/untrustedContentHint}} annotation that acts as a signal to the client that the payload requires heightened security handling, allowing the client to sanitize the payload, use indicators such as spotlighting [[SPOTLIGHTING]] to highlight untrustworthy content to the model, or hide that part of the response entirely.
+**How:** A {{ToolAnnotations/outputTrustHint}} annotation set to {{ToolOutputTrust/"untrusted"}} that acts as a signal to the client that the payload requires heightened security handling, allowing the client to sanitize the payload, use indicators such as spotlighting [[SPOTLIGHTING]] to highlight untrustworthy content to the model, or hide that part of the response entirely.
 
 <h4 id="mitigation-consequential-annotation">Consequential Annotation for Tool Executions</h4>
 
@@ -3374,7 +3438,7 @@ maximums**, measured in Unicode [=code points=], across {{NaturalLanguagePropert
 
 **Threats addressed:** [[#misrepresentation-of-intent]]
 
-**How:** A boolean {{ToolAnnotations/consequentialHint}} annotation acts as a signal to the client or agent that the tool performs a consequential action, such as booking a flight or transferring money. This way they can selectively enforce mandatory user confirmation prompts before executing high-stakes tools, directly mitigating the risk of accidental or malicious misrepresentation of intent.
+**How:** A {{ToolAnnotations/effectHint}} annotation set to {{ToolEffect/"consequential"}} acts as a signal to the client or agent that the tool performs a consequential action, such as booking a flight or transferring money. This way they can selectively enforce mandatory user confirmation prompts before executing high-stakes tools, directly mitigating the risk of accidental or malicious misrepresentation of intent.
 
 <h4 id="mitigation-agent-level-guardrails">Agent-Level Guardrails and Best Practices</h4>
 
