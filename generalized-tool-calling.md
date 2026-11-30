@@ -179,7 +179,7 @@ interface Tools : EventTarget {
 
 `Tools` handles are created in the caller's realm and bound to the Document that registered it. When a caller has a `Tool` reference, it calls `tool.execute()` to run the tool. Executing a tool which has been unregistered throws an error. Other naming options for execution are run, invoke. call was considered but its a JS built-in for functions, which causes problems if a site puts Tool and Function in the same prototype chain.
 
-Since DOMException and the native JavaScript \`Error\` types are both [serializable](https://html.spec.whatwg.org/C#serializable-objects), the error thrown from ToolManager’s `ToolExecuteCallback` is propagated to the tool.execute() caller. See #tool-error-outputs for details.
+Since DOMException and the native JavaScript \`Error\` types are both [serializable](https://html.spec.whatwg.org/C#serializable-objects), the error thrown from ToolManager’s `ToolExecuteCallback` is propagated to the tool.execute() caller. See [Tool error outputs](#tool-error-outputs) for details.
 
 ```js
 dictionary ToolExecuteOptions {
