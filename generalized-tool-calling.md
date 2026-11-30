@@ -79,6 +79,7 @@ Open Issues
 - [#126](https://github.com/webmachinelearning/webmcp/issues/126) Do we need toolactivated and toolchange events in v1.
 - [#317](https://github.com/webmachinelearning/webmcp/issues/317) Support wildcard in `exposedTo` to allow all origins access to a tool.
 - [#392](https://github.com/webmachinelearning/webmcp/issues/392) Syntax for inputs to ToolManager.registerTool.
+- [#399](https://github.com/webmachinelearning/webmcp/issues/399) renaming for `exposedTo` from `fromOrigins`.
 
 ## Tool discovery
 
