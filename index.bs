@@ -192,8 +192,8 @@ A <dfn>model context</dfn> is a [=struct=] with the following [=struct/items=]:
      object's event loop, and because it is event-loop-local, it can get out of sync from the
      [=traversable navigable=]'s more "global" map.
 
-  : <dfn>pending tool readiness promises</dfn>
-  :: a [=set=] of {{Promise}} objects, initially empty.
+  : <dfn>pending tool readiness count</dfn>
+  :: a non-negative integer, initially 0.
 
 </dl>
 
@@ -523,7 +523,7 @@ To <dfn>update the tools ready state</dfn> given a {{Document}} |document|, run 
    <code>ModelContext</code>=]'s [=ModelContext/internal context=].
 
 1. Set |document|'s [=Document/tools ready=] to true if |context|'s [=model context/pending tool
-   readiness promises=] is [=set/is empty|empty=]; otherwise false.
+   readiness count=] is 0; otherwise false.
 
 </div>
 
@@ -1028,14 +1028,19 @@ The <dfn method for=ModelContext>waitForToolsUntil(<var>promise</var>)</dfn> met
 
 1. Let |context| be [=this=]'s [=ModelContext/internal context=].
 
-1. [=set/Append=] |promise| to |context|'s [=model context/pending tool readiness promises=].
+1. Increment |context|'s [=model context/pending tool readiness count=] by 1.
 
 1. [=Update the tools ready state=] given |document|.
 
+1. Let |settled| be false.
+
 1. Let |settleSteps| be the following steps:
 
-   1. [=set/Remove=] |promise| from |context|'s [=model context/pending tool readiness
-      promises=].
+   1. If |settled| is true, then return.
+
+   1. Set |settled| to true.
+
+   1. Decrement |context|'s [=model context/pending tool readiness count=] by 1.
 
    1. [=Update the tools ready state=] given |document|.
 
