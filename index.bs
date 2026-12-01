@@ -806,8 +806,9 @@ is.
   <dd>
     <p>Signals that the document is asynchronously registering or updating its tools, and that tool
     consumers should wait until <var ignore>promise</var> settles (or a timeout elapses) before
-    reading the document's tools. Multiple promises can be registered; the document's tools are
-    considered ready once all registered promises have settled.</p>
+    reading the document's tools. Each call keeps the document's tools not ready until its
+    <var ignore>promise</var> settles or its timeout elapses, whichever comes first. The document's
+    tools are considered ready once every call has finished this way.</p>
   </dd>
 
   <dt><code><var ignore>document</var>.{{Document/modelContext}}.{{ModelContext/getTools(options)}}</code></dt>
@@ -1032,13 +1033,13 @@ The <dfn method for=ModelContext>waitForToolsUntil(<var>promise</var>)</dfn> met
 
 1. [=Update the tools ready state=] given |document|.
 
-1. Let |settled| be false.
+1. Let |released| be false.
 
-1. Let |settleSteps| be the following steps:
+1. Let |releaseSteps| be the following steps:
 
-   1. If |settled| is true, then return.
+   1. If |released| is true, then return.
 
-   1. Set |settled| to true.
+   1. Set |released| to true.
 
    1. Decrement |context|'s [=model context/pending tool readiness count=] by 1.
 
@@ -1046,13 +1047,14 @@ The <dfn method for=ModelContext>waitForToolsUntil(<var>promise</var>)</dfn> met
 
 1. [=promise/React=] to |promise|:
 
-   - If |promise| was fulfilled or rejected, then run |settleSteps|.
+   - If |promise| was fulfilled or rejected, then run |releaseSteps|.
 
 1. [=In parallel=], wait an [=implementation-defined=] amount of time, then [=queue a global task=]
-   on the [=webmcp task source=] given |document|'s [=relevant global object=] to run |settleSteps|.
+   on the [=webmcp task source=] given |document|'s [=relevant global object=] to run |releaseSteps|.
 
    Note: This ensures that a promise which never settles doesn't keep the {{Document}} in the not
-   ready state indefinitely.
+   ready state indefinitely. User agents are encouraged to warn developers (e.g., via the console)
+   when a call's timeout elapses before its promise settles.
 
 </div>
 
