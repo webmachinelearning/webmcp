@@ -243,7 +243,7 @@ dictionary ToolManagerTool {
 };
 ```
 This dictionary, and the `naturalLanguageProperties` property on tool registration, groups all
-primitives needed for model-exposed tools. If present, the tool opts-into the following:
+primitives needed for model-exposed tools. If present, the tool opts into the following:
 
  - Constrained JSON input/output types.
  - Exposure to the user-agent, and any powerful agent it delegates to.
