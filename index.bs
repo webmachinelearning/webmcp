@@ -929,17 +929,15 @@ The <dfn method for=ModelContext>registerTool(<var>tool</var>, <var>options</var
 
 1. Let |exposed origins| be an empty [=list=] of [=origins=].
 
-1. If |options|'s {{ModelContextRegisterToolOptions/exposedTo}} [=map/exists=], then:
+1. [=list/For each=] |origin| of |options|'s {{ModelContextRegisterToolOptions/exposedTo}}:
 
-     1. [=list/For each=] |origin| of |options|'s {{ModelContextRegisterToolOptions/exposedTo}}:
+   1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
 
-          1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
+   1. If |parsedURL| is failure or its [=url/origin=] is not [$is origin potentially
+      trustworthy?|potentially trustworthy$], then return [=a promise rejected with=] a
+      "{{SecurityError}}" {{DOMException}}.
 
-          1. If |parsedURL| is failure or its [=url/origin=] is not [$is origin potentially
-             trustworthy?|potentially trustworthy$], then return [=a promise rejected with=] a
-             "{{SecurityError}}" {{DOMException}}.
-
-          1. [=list/Append=] |parsedURL|'s [=url/origin=] to |exposed origins|.
+   1. [=list/Append=] |parsedURL|'s [=url/origin=] to |exposed origins|.
 
 1. Let |promise| be [=a new promise=] created in [=this=]'s [=relevant realm=].
 
@@ -1473,14 +1471,15 @@ definition itself.
 
 <xmp class="idl">
 dictionary ModelContextRegisterToolOptions {
-  sequence<USVString> exposedTo;
+  sequence<USVString> exposedTo = [];
   AbortSignal signal;
 };
 </xmp>
 
 <dl class="domintro">
   : <code><var ignore>options</var>["{{ModelContextRegisterToolOptions/exposedTo}}"]</code>
-  :: An array of origins that control which documents this tool is exposed to, in the current document's tree.
+  :: An array of origins that control which documents this tool is exposed to, in the current
+     document's tree. An empty list only exposes the tool to same-origin documents.
 
   : <code><var ignore>options</var>["{{ModelContextRegisterToolOptions/signal}}"]</code>
   :: An {{AbortSignal}} that unregisters the tool when aborted.
