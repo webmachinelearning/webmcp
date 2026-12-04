@@ -100,13 +100,18 @@ spec: webidl; type: dfn;
 spec: html; urlPrefix: https://html.spec.whatwg.org/C
   type: dfn
     text: browsing context group
+    text: cross-origin accessible window property name
     for: browsing context
       text: active window
+  type: abstract-op
+    text: CrossOriginProperties; url: crossoriginproperties-(-o-)
+    text: CrossOriginGetOwnPropertyHelper; url: crossorigingetownpropertyhelper-(-o,-p-)
 spec: SECURE-CONTEXTS; urlPrefix: https://w3c.github.io/webappsec-secure-contexts/
   type: abstract-op
     text: is origin potentially trustworthy?; url: is-origin-trustworthy
 spec: ECMASCRIPT; urlPrefix: https://tc39.es/ecma262/
   type: dfn
+    text: current realm; url: current-realm
     text: is an object; url: sec-object-type
 </pre>
 <pre class="biblio">
@@ -554,21 +559,21 @@ internal value=] |uuid|, are as follows. The |completionSteps| algorithm takes a
 
     <div class=example id=unregistration-execution-race>
      <xmp class=language-js>
-     // -- Tool owner document. --
+     // -- Tool owner document (in an iframe). --
      const oldInputSchema = {...};
      const newInputSchema = {...};
      const ac = new AbortController();
      document.modelContext.registerTool({..., inputSchema: oldInputSchema}, {signal: ac.signal});
 
-     // -- Executing document. --
-     const [oldTool] = await document.modelContext.getTools();
+     // -- Executing document (parent). --
+     const [oldTool] = await iframe.contentWindow.getTools();
 
-     // -- Tool owner document. --
+     // -- Tool owner document (in an iframe). --
      // Unregister, and quickly re-register with an updated input schema.
      ac.abort();
      document.modelContext.registerTool({..., inputSchema: newInputSchema});
 
-     // -- Executing document. --
+     // -- Executing document (parent). --
      //
      // `oldTool` refers to the old tool, so this rejects with a "NotFoundError"
      // DOMException rather than executing the new tool.
@@ -768,6 +773,246 @@ The <dfn attribute for=Document>modelContext</dfn> getter steps are:
 
 </div>
 
+<h3 id="window-extension">Extensions to {{Window}}</h3>
+
+<xmp class="idl">
+partial interface Window {
+  [SecureContext] Promise<sequence<Tool>> getTools(optional GetToolsOptions options = {});
+};
+</xmp>
+
+Issue(#391): Consider whether {{Window/getTools()}} should return a map instead of a sequence of
+{{Tool}} objects.
+
+Issue(#368): Consider supporting composed tool-set discovery across descendant frames rather than
+querying only the target {{Window}}'s active {{Document}}.
+
+To enable cross-origin tool discovery via a {{WindowProxy}} (such as
+{{HTMLIFrameElement/contentWindow}}, {{Window/parent}}, {{Window/top}}, {{Window/opener}}, or a
+window returned by {{Window/open()}}), this specification extends [[!HTML]] as follows:
+
+* In [$CrossOriginProperties$](|O|), when |O| is a {{Window}} object and the [=current settings
+  object=] is a [=secure context=], the returned list includes `{ [[Property]]: "getTools" }`.
+* `"getTools"` is a [=cross-origin accessible window property name=] when the [=current settings
+  object=] is a [=secure context=].
+* In [$CrossOriginGetOwnPropertyHelper$](|O|, |P|), when |O| is a {{Window}} object, |P| is
+  `"getTools"`, and the [=current settings object=] is a [=secure context=], the cross-origin
+  property descriptor's `[[Value]]` is set to an anonymous built-in function, created in the
+  [=current realm=], that performs the same steps as the {{Window/getTools()}} operation on |O|,
+  even if |O|'s [=relevant settings object=] is not a [=secure context=] (and therefore
+  `originalDesc` is undefined).
+
+Note: Creating the cross-origin wrapper function regardless of whether |O| itself is a [=secure
+context=] avoids leaking whether a cross-origin {{Window}} is a [=secure context=]. Calling
+{{Window/getTools()}} on a cross-origin non-secure {{Window}} resolves to an empty list, because a
+non-secure {{Document}} cannot register any tools.
+
+Issue: Upstream the `[SecureContext]` handling for [$CrossOriginProperties$] and
+[$CrossOriginGetOwnPropertyHelper$] to [[!HTML]].
+
+<dl class="domintro">
+  <dt><code><var ignore>window</var>.{{Window/getTools(options)}}</code></dt>
+  <dd>
+    <p>Returns a promise that resolves to a list of registered tools on <var ignore>window</var>'s
+    active {{Document}} that are exposed to the caller. <var ignore>window</var> can be the caller's
+    own {{Window}} or a {{WindowProxy}} for another [=browsing context=] in the same [=browsing
+    context group=], such as <code><var ignore>iframe</var>.{{HTMLIFrameElement/contentWindow}}</code>,
+    {{Window/parent}}, {{Window/top}}, {{Window/opener}}, or a window returned by
+    {{Window/open()}}.</p>
+
+    <p>By default, tools are only returned when <var ignore>window</var>'s active {{Document}} is
+    [=same origin=] with the caller. To query tools from a cross-origin <var ignore>window</var>,
+    the caller also needs to list the expected [=origin=] in {{GetToolsOptions/fromOrigins}} (and
+    the tool provider needs to have exposed the tool to the caller's [=origin=] via
+    {{ModelContextRegisterToolOptions/exposedTo}}). The returned promise and {{Tool}} objects are
+    always created in the caller's realm.</p>
+
+    <p>This API is designed for web-to-web tool calling and so-called "in-page" agents written in
+    JavaScript. The [=user agent=]'s [=browser agent=] uses a different internal mechanism to
+    retrieve the tools exposed to it.</p>
+  </dd>
+</dl>
+
+<div class=example id=discovering-tools-across-windows>
+  The following discovers tools from the current window and from a cross-origin <{iframe}>:
+
+  ```js
+  // Discover tools registered on the current document:
+  const localTools = await window.getTools();
+
+  // Discover tools registered on a cross-origin iframe:
+  const iframeTools = await iframe.contentWindow.getTools({
+    fromOrigins: ["https://widget.example.org"]
+  });
+  ```
+</div>
+
+<div algorithm>
+The <dfn method for=Window>getTools(<var>options</var>)</dfn> method steps are:
+
+1. Let |callerSettings| be the [=incumbent settings object=].
+
+1. Let |callerRealm| be |callerSettings|'s [=environment settings object/realm=].
+
+1. Let |callerGlobal| be |callerSettings|'s [=environment settings object/global object=].
+
+1. [=Assert=]: |callerGlobal| is a {{Window}}.
+
+1. Let |callerDocument| be |callerGlobal|'s [=associated Document|associated <code>Document</code>=].
+
+1. Let |promise| be [=a new promise=] created in |callerRealm|.
+
+   Note: |promise|, any rejection {{DOMException}}, and the resolved {{Tool}} objects (along with
+   their schema and annotation objects) are created in |callerRealm| (the [=incumbent realm=])
+   rather than [=this=]'s [=relevant realm=]. For a cross-origin target,
+   [$CrossOriginGetOwnPropertyHelper$] creates the `getTools` function in the caller's realm; for a
+   same-origin target, the target {{Window}}'s own method runs, so explicitly using |callerRealm|
+   ensures consistent behavior and ensures that returned objects are not tied to the target's realm
+   and survive navigation of the target {{Window}}.
+
+1. If |callerDocument| is not [=Document/fully active=], then [=reject=] |promise| with an
+   "{{InvalidStateError}}" {{DOMException}} created in |callerRealm|, and return |promise|.
+
+1. Let |from origins| be an empty [=list=] of [=origins=].
+
+1. If |options|'s {{GetToolsOptions/fromOrigins}} [=map/exists=], then:
+
+   1. [=list/For each=] |origin| of |options|'s {{GetToolsOptions/fromOrigins}}:
+
+      1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
+
+      1. If |parsedURL| is failure or its [=url/origin=] is not [$is origin potentially
+         trustworthy?|potentially trustworthy$], then [=reject=] |promise| with a
+         "{{SecurityError}}" {{DOMException}} created in |callerRealm|, and return |promise|.
+
+      1. [=list/Append=] |parsedURL|'s [=url/origin=] to |from origins|.
+
+1. Let |targetDocument| be [=this=]'s [=associated Document|associated <code>Document</code>=].
+
+1. Let |callerOrigin| be |callerDocument|'s [=Document/origin=].
+
+1. Run the following steps [=in parallel=]:
+
+   1. Let |discoveredTools| be an empty [=list=].
+
+   1. If |targetDocument| is [=Document/fully active=], then:
+
+      1. Let |targetOrigin| be |targetDocument|'s [=Document/origin=].
+
+      1. Let |toolOwnerIsRequested| be true if |targetOrigin| is [=same origin=] with
+         |callerOrigin|, or if there is an [=origin=] in |from origins| that is [=same origin=] with
+         |targetOrigin|; otherwise, false.
+
+      1. If |toolOwnerIsRequested| is true, then:
+
+         1. Let |targetToolMap| be |targetDocument|'s [=Document/associated ModelContext|associated
+            <code>ModelContext</code>=]'s [=ModelContext/internal context=]'s [=model context/tool
+            map=].
+
+         1. [=list/For each=] |tool definition| of |targetToolMap|'s [=map/values=]:
+
+            1. If [=tool is exposed to an origin=] given |targetOrigin|, |tool definition|'s [=tool
+               definition/exposed origins=], and |callerOrigin| returns false, then
+               [=iteration/continue=].
+
+            1. [=list/Append=] |tool definition| to |discoveredTools|.
+
+   1. [=Queue a global task=] on the [=webmcp task source=] given |callerGlobal| to run the
+      following steps:
+
+      1. Let |tools| be an empty [=list=] of {{Tool}} objects.
+
+      1. [=list/For each=] |tool definition| of |discoveredTools|:
+
+         1. Let |newTool| be a [=new=] {{Tool}} object created in |callerRealm|, whose members are
+            set as follows:
+
+            : [=Tool/tool id=]
+            :: |tool definition|'s [=tool definition/tool id=]
+
+            : [=Tool/name=]
+            :: |tool definition|'s [=tool definition/name=]
+
+            : [=Tool/title=]
+            :: |tool definition|'s [=tool definition/title=] if it is non-null; otherwise the empty
+               string.
+
+               Issue(#224): Consider not defaulting to the empty string.
+
+            : [=Tool/description=]
+            :: |tool definition|'s [=tool definition/description=]
+
+            : [=Tool/input schema=]
+            :: the result of [=parse a JSON string to a JavaScript value=], in |callerRealm|, given
+               |tool definition|'s [=tool definition/input schema=], if |tool definition|'s [=tool
+               definition/input schema=] is not the empty string; otherwise null.
+
+               Note: This will never throw an exception, because the string stored in the tool
+               definition is always a valid JSON string.
+
+            : [=Tool/output schema=]
+            :: the result of [=parse a JSON string to a JavaScript value=], in |callerRealm|, given
+               |tool definition|'s [=tool definition/output schema=], if |tool definition|'s [=tool
+               definition/output schema=] is not the empty string; otherwise null.
+
+               Note: This will never throw an exception, because the string stored in the tool
+               definition is always a valid JSON string.
+
+            : [=Tool/source=]
+            :: |targetDocument|'s [=relevant global object=]
+
+            : [=Tool/origin=]
+            :: |targetDocument|'s [=Document/origin=]
+
+            : [=Tool/annotations=]
+            :: null if |tool definition|'s [=tool definition/annotations=] is null. Otherwise, the
+               result of [=converted to a JavaScript value|converting to a JavaScript value=], in
+               |callerRealm|, a {{ToolAnnotations}} dictionary whose
+               {{ToolAnnotations/readOnlyHint}} is |tool definition|'s [=tool
+               definition/annotations=]'s [=annotations/read-only hint=],
+               {{ToolAnnotations/untrustedContentHint}} is |tool definition|'s [=tool
+               definition/annotations=]'s [=annotations/untrusted content hint=],
+               {{ToolAnnotations/consequentialHint}} is |tool definition|'s [=tool
+               definition/annotations=]'s [=annotations/consequential hint=], and
+               {{ToolAnnotations/debugging}} is |tool definition|'s [=tool
+               definition/annotations=]'s [=annotations/debugging=].
+
+         1. [=list/Append=] |newTool| to |tools|.
+
+      1. [=list/Sort in ascending order=] |tools|, with |a| being less than |b| if |a|'s
+         [=Tool/name=] is [=code unit less than=] |b|'s [=Tool/name=].
+
+      1. [=Resolve=] |promise| with |tools|.
+
+1. Return |promise|.
+
+</div>
+
+<h4 id="get-tools-options">GetToolsOptions Dictionary</h4>
+
+The {{GetToolsOptions}} dictionary allows web applications to specify which [=origins=] they are
+willing to discover tools from when calling {{Window/getTools()}}.
+
+<xmp class="idl">
+dictionary GetToolsOptions {
+  sequence<USVString> fromOrigins;
+};
+</xmp>
+
+<dl class="domintro">
+  : <code><var ignore>options</var>["{{GetToolsOptions/fromOrigins}}"]</code>
+  :: An array of origins from which the caller is willing to query tools. The target {{Window}}'s
+     active {{Document}} has its tools queried only if its origin appears in this list or is
+     same-origin with the caller. If omitted or empty, tools are only returned when the target
+     {{Window}}'s active {{Document}} is same-origin with the caller.
+</dl>
+
+Issue(#317): Consider supporting a wildcard in {{GetToolsOptions/fromOrigins}} to allow querying
+tools from any [=origin=].
+
+Issue(#399): Consider renaming {{GetToolsOptions/fromOrigins}} (e.g., to `exposedBy`) to align
+with {{ModelContextRegisterToolOptions/exposedTo}}.
+
 <h3 id="model-context-container">ModelContext Interface</h3>
 
 The {{ModelContext}} interface provides methods for web applications to register and manage tools that can be invoked by [=agents=].
@@ -777,7 +1022,6 @@ The {{ModelContext}} interface provides methods for web applications to register
 interface ModelContext : EventTarget {
   Promise<undefined> registerTool(ModelContextTool tool, optional ModelContextRegisterToolOptions options = {});
   undefined waitForToolsUntil(Promise<any> promise);
-  Promise<sequence<Tool>> getTools(optional ModelContextGetToolOptions options = {});
   Promise<DOMString> executeTool(Tool tool, optional object inputObject, optional ModelContextExecuteToolOptions options = {});
 
   attribute EventHandler ontoolchange;
@@ -812,23 +1056,15 @@ is.
     tools are considered ready once every call has finished this way.</p>
   </dd>
 
-  <dt><code><var ignore>document</var>.{{Document/modelContext}}.{{ModelContext/getTools(options)}}</code></dt>
-  <dd>
-    <p>Returns a promise that resolves to a list of registered tools exposed to this document by
-    active documents in the same [=traversable navigable=]. This API is designed for so-called "in-page"
-    agents written in JavaScript, and possibly living in <{iframe}>s. The [=user agent=]'s [=browser
-    agent=] uses a different internal mechanism to retrieve the tools exposed to it.</p>
-  </dd>
-
   <dt><code><var ignore>document</var>.{{Document/modelContext}}.{{ModelContext/executeTool(tool, inputObject, options)}}</code></dt>
   <dd>
     <p>Executes a tool on the document it was registered on. Returns a promise that resolves to the
     stringified result of the tool's execution.</p>
 
-    <p><var ignore>tool</var> is a {{Tool}}, retrieved by {{ModelContext/getTools()}}. It
-    identifies the exact tool registration that {{ModelContext/getTools()}} returned, so if that
-    tool has since been unregistered, execution fails, even if a different tool has since been
-    registered under the same name. Callers pass a JavaScript object in as the
+    <p><var ignore>tool</var> is a {{Tool}}, retrieved by {{Window/getTools()}}. It identifies the
+    exact tool registration that {{Window/getTools()}} returned, so if that tool has since been
+    unregistered, execution fails, even if a different tool has since been registered under the same
+    name. Callers pass a JavaScript object in as the
     {{ModelContext/executeTool(tool)/inputObject}} argument for the tool; it's expected to match the
     schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
     receives an empty object.</p>
@@ -839,7 +1075,7 @@ is.
   The following discovers a tool and executes it with input arguments:
 
   ```js
-  const tools = await document.modelContext.getTools();
+  const tools = await window.getTools();
   const tool = tools.find(t => t.name === 'example_tool');
 
   if (tool) {
@@ -1061,143 +1297,6 @@ The <dfn method for=ModelContext>waitForToolsUntil(<var>promise</var>)</dfn> met
 </div>
 
 <div algorithm>
-The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps are:
-
-1. Let |global| be [=this=]'s [=relevant global object=].
-
-1. Let |toolRequestor| be [=this=]'s [=ModelContext/associated Document|associated
-   <code>Document</code>=].
-
-1. If |toolRequestor| is not [=Document/fully active=], then return [=a promise rejected with=] an
-   "{{InvalidStateError}}" {{DOMException}}.
-
-1. If |toolRequestor| is not [=allowed to use=] the "{{tools}}" feature, then return [=a promise
-   rejected with=] a "{{NotAllowedError}}" {{DOMException}}.
-
-1. Let |from origins| be an empty [=list=] of [=origins=].
-
-1. If |options|'s {{ModelContextGetToolOptions/fromOrigins}} [=map/exists=], then:
-
-   1. [=list/For each=] |origin| of |options|'s {{ModelContextGetToolOptions/fromOrigins}}:
-
-      1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
-
-      1. If |parsedURL| is failure or its [=url/origin=] is not [$is origin potentially
-         trustworthy?|potentially trustworthy$], then return [=a promise rejected with=] a
-         "{{SecurityError}}" {{DOMException}}.
-
-      1. [=list/Append=] |parsedURL|'s [=url/origin=] to |from origins|.
-
-1. Let |realm| be [=this=]'s [=relevant realm=].
-
-1. Let |promise| be [=a new promise=] created in |realm|.
-
-1. Run the following steps [=in parallel=]:
-
-   1. Let |discoveredTools| be an empty [=list=].
-
-   1. Let |navigables| be |toolRequestor|'s [=node navigable=]'s [=navigable/traversable
-      navigable=]'s [=navigable/active document=]'s [=Document/inclusive descendant navigables=].
-
-   1. [=list/For each=] |navigable| of |navigables|:
-
-      1. Let |targetDocument| be |navigable|'s [=navigable/active document=].
-
-      1. If |targetDocument| is not [=allowed to use=] the "{{tools}}" feature, then
-         [=iteration/continue=].
-
-      1. Let |targetOrigin| be |targetDocument|'s [=Document/origin=].
-
-      1. Let |callerOrigin| be |toolRequestor|'s [=Document/origin=].
-
-      1. Let |toolOwnerIsRequested| be true if |targetOrigin| is [=same origin=] with
-         |callerOrigin|, or if |from origins| [=list/contains=] |targetOrigin|; otherwise, false.
-
-      1. If |toolOwnerIsRequested| is false, then [=iteration/continue=].
-
-      1. Let |targetToolMap| be |targetDocument|'s [=Document/associated ModelContext|associated
-         <code>ModelContext</code>=]'s [=ModelContext/internal context=]'s [=model context/tool
-         map=].
-
-      1. [=list/For each=] |tool definition| of |targetToolMap|'s [=map/values=]:
-
-         1. If [=tool is exposed to an origin=] given |targetOrigin|, |tool definition|'s [=tool
-            definition/exposed origins=], and |callerOrigin| returns false, then
-            [=iteration/continue=].
-
-         1. [=list/Append=] (|tool definition|, |targetDocument|) to |discoveredTools|.
-
-   1. [=Queue a global task=] on the [=webmcp task source=] given |global| to run the following
-      steps:
-
-      1. Let |tools| be an empty [=list=] of {{Tool}} objects.
-
-      1. [=list/For each=] (|tool definition|, |targetDocument|) of |discoveredTools|:
-
-         1. Let |newTool| be a [=new=] {{Tool}} object created in |realm|, whose members are set
-            as follows:
-
-            : [=Tool/tool id=]
-            :: |tool definition|'s [=tool definition/tool id=]
-
-            : [=Tool/name=]
-            :: |tool definition|'s [=tool definition/name=]
-
-            : [=Tool/title=]
-            :: |tool definition|'s [=tool definition/title=] if it is non-null; otherwise the empty
-               string.
-
-               Issue(#224): Consider not defaulting to the empty string.
-
-            : [=Tool/description=]
-            :: |tool definition|'s [=tool definition/description=]
-
-            : [=Tool/input schema=]
-            :: the result of [=parse a JSON string to a JavaScript value=], in |realm|, given |tool
-               definition|'s [=tool definition/input schema=], if |tool definition|'s [=tool
-               definition/input schema=] is not the empty string; otherwise null.
-
-               Note: This will never throw an exception, because the string stored in the tool
-               definition is always a valid JSON string.
-
-            : [=Tool/output schema=]
-            :: the result of [=parse a JSON string to a JavaScript value=], in |realm|, given |tool
-               definition|'s [=tool definition/output schema=], if |tool definition|'s [=tool
-               definition/output schema=] is not the empty string; otherwise null.
-
-               Note: This will never throw an exception, because the string stored in the tool
-               definition is always a valid JSON string.
-
-            : [=Tool/source=]
-            :: |targetDocument|'s [=relevant global object=]
-
-            : [=Tool/origin=]
-            :: |targetDocument|'s [=Document/origin=]
-
-            : [=Tool/annotations=]
-            :: null if |tool definition|'s [=tool definition/annotations=] is null. Otherwise, the
-               result of [=converted to a JavaScript value|converting to a JavaScript value=], in
-               |realm|, a {{ToolAnnotations}} dictionary whose {{ToolAnnotations/readOnlyHint}} is
-               |tool definition|'s [=tool definition/annotations=]'s [=annotations/read-only hint=],
-               {{ToolAnnotations/untrustedContentHint}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/untrusted content hint=],
-               {{ToolAnnotations/consequentialHint}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/consequential hint=], and
-               {{ToolAnnotations/debugging}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/debugging=].
-
-         1. [=list/Append=] |newTool| to |tools|.
-
-      1. [=list/Sort in ascending order=] |tools|, with |a| being less than |b| if |a|'s [=Tool/name=]
-         is [=code unit less than=] |b|'s [=Tool/name=].
-
-      1. [=Resolve=] |promise| with |tools|.
-
-1. Return |promise|.
-
-</div>
-
-<div algorithm>
 The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</var>,
 <var>options</var>)</dfn> method steps are:
 
@@ -1293,8 +1392,8 @@ The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</
       [=reject=] |promise| with a "{{NotFoundError}}" {{DOMException}}, and abort these steps.
 
       Note: Callers cannot fabricate {{Tool}} objects; they only get them from
-      {{ModelContext/getTools()}}. But the tools registered in |targetDocument| can change after
-      {{ModelContext/getTools()}} resolves: for example, the tool can be unregistered, or
+      {{Window/getTools()}}. But the tools registered in |targetDocument| can change after
+      {{Window/getTools()}} resolves: for example, the tool can be unregistered, or
       unregistered and replaced by a new tool with the same name but a different [=tool
       definition/tool id=].
 
@@ -1484,28 +1583,10 @@ dictionary ModelContextRegisterToolOptions {
 
 <dl class="domintro">
   : <code><var ignore>options</var>["{{ModelContextRegisterToolOptions/exposedTo}}"]</code>
-  :: An array of origins that control which documents this tool is exposed to, in the current document's tree.
+  :: An array of origins that control which documents this tool is exposed to.
 
   : <code><var ignore>options</var>["{{ModelContextRegisterToolOptions/signal}}"]</code>
   :: An {{AbortSignal}} that unregisters the tool when aborted.
-</dl>
-
-<h4 id="model-context-get-tool-options">ModelContextGetToolOptions Dictionary</h4>
-
-The {{ModelContextGetToolOptions}} dictionary allows web applications to filter the tools returned
-by {{ModelContext/getTools()}}.
-
-<xmp class="idl">
-dictionary ModelContextGetToolOptions {
-  sequence<USVString> fromOrigins;
-};
-</xmp>
-
-<dl class="domintro">
-  : <code><var ignore>options</var>["{{ModelContextGetToolOptions/fromOrigins}}"]</code>
-  :: An array of origins from which to query tools. Documents whose origin appears in this list, or
-     are same-origin with the caller, have their tools queried. An empty list only includes
-     same-origin documents.
 </dl>
 
 <h4 id="model-context-execute-tool-options">ModelContextExecuteToolOptions Dictionary</h4>
@@ -1524,14 +1605,14 @@ dictionary ModelContextExecuteToolOptions {
   :: An {{AbortSignal}} that can be used to cancel the execution of the tool.
 </dl>
 
-<h4 id="tool-interface">Tool Interface</h4>
+<h3 id="tool-interface">Tool Interface</h3>
 
 The {{Tool}} interface represents a tool that has been registered and exposed to a document for
-execution. It is obtained by {{ModelContext/getTools()}}, and executed with
+execution. It is obtained by {{Window/getTools()}}, and executed with
 {{ModelContext/executeTool()}}. A {{Tool}} is a snapshot of the tool at the time
-{{ModelContext/getTools()}} discovered it, and identifies that specific registration of the tool.
+{{Window/getTools()}} discovered it, and identifies that specific registration of the tool.
 
-Note: Each call to {{ModelContext/getTools()}} creates new {{Tool}} objects, even for tools that are
+Note: Each call to {{Window/getTools()}} creates new {{Tool}} objects, even for tools that are
 still registered, so {{Tool}} objects from different calls are never `===` to each other.
 
 <xmp class="idl">
@@ -1559,7 +1640,7 @@ Each {{Tool}} object has the following associated members:
 
      Note: This is the [=tool definition/tool id=] of the [=tool definition=] that this {{Tool}}
      represents. It is not exposed to script; {{ModelContext/executeTool()}} uses it to execute
-     exactly the tool that {{ModelContext/getTools()}} returned.
+     exactly the tool that {{Window/getTools()}} returned.
 
   : <dfn>name</dfn>
   :: a [=string=].
@@ -1754,9 +1835,11 @@ dictionary ToolCancelEventInit : EventInit {
 
 <h3 id="permissions-policy">Permissions policy integration</h3>
 
-Access to the APIs in this specification is gated behind the [=policy-controlled feature=] "<dfn
-permission>tools</dfn>", which has a [=policy-controlled feature/default allowlist=] of
-<code>[=default allowlist/'self'=]</code>.
+Access to the {{ModelContext}} APIs in this specification is gated behind the [=policy-controlled
+feature=] "<dfn permission>tools</dfn>", which has a [=policy-controlled feature/default allowlist=]
+of <code>[=default allowlist/'self'=]</code>.
+
+Note: {{Window/getTools()}} is not gated by this [=policy-controlled feature=].
 
 <h2 id="interaction-with-agents">Interaction with agents</h2>
 
@@ -1781,8 +1864,8 @@ interacts with the web platform, for the purposes of implementer guidance.</em>
 
 <hr>
 
-In-page [=agents=] implemented in JavaScript can "observe" the tools that a page offers by using the
-{{ModelContext}} APIs directly, and any other platform APIs to obtain necessary context about the
+In-page [=agents=] implemented in JavaScript can "observe" the tools that a page offers by using
+{{Window/getTools()}} directly, and any other platform APIs to obtain necessary context about the
 page in order to actuate it appropriately.
 
 The [=browser agent=], on the other hand, does not run JavaScript on the page. Instead, it obtains a
@@ -2273,11 +2356,11 @@ another without explicit consent.
 
 In WebMCP, a registered tool's {{ModelContextTool/execute}} callback always runs within the
 registering {{Document}}'s execution context, with full access to that [=origin=]'s DOM, storage,
-and ambient credentials. Consequently, allowing a cross-origin {{Document}} in the frame tree to
-discover a tool ({{ModelContext/getTools()}}), invoke it ({{ModelContext/executeTool()}}), and
-receive its serialized return value crosses a privilege boundary. Without strict enforcement, a
-malicious frame (either a main frame or an embedded frame) could silently invoke privileged
-operations or extract sensitive state from another [=origin=].
+and ambient credentials. Consequently, allowing a cross-origin {{Document}} to discover a tool
+({{Window/getTools()}}), invoke it ({{ModelContext/executeTool()}}), and receive its serialized
+return value crosses a privilege boundary. Without strict enforcement, a malicious frame (either a
+main frame or an embedded frame) could silently invoke privileged operations or extract sensitive
+state from another [=origin=].
 
 <h5 id="in-page-cross-origin-exposure">Enforcing Same-Origin Isolation via Two-Sided Opt-In</h5>
 
@@ -2285,57 +2368,58 @@ By default, WebMCP enforces strict [=same origin=] isolation: a tool registered 
 ignore>document</var>.{{Document/modelContext}}.{{ModelContext/registerTool()}}</code> is only
 visible to and executable by {{Document}}s that are [=same origin=] with the registering
 {{Document}} (tool owner). Cross-origin {{Document}}s cannot discover, observe
-{{ModelContext/toolchange}} events for, or execute a tool unless three independent access-control
-gates are satisfied:
+{{ModelContext/toolchange}} events for, or execute a tool unless the following access-control gates
+are satisfied:
 
 <ol>
   <li>
     <strong>Embedder Delegation via Permissions Policy (<code>allow="tools"</code>)</strong>: Access
-    to all WebMCP APIs ({{ModelContext/registerTool()}}, {{ModelContext/getTools()}}, and
-    {{ModelContext/executeTool()}}) is gated behind the "{{tools}}" [=policy-controlled feature=],
-    whose [=policy-controlled feature/default allowlist=] is <code>[=default
-    allowlist/'self'=]</code>. Consequently, a cross-origin <{iframe}> cannot register or expose
-    tools—nor will an ancestor's {{ModelContext/getTools()}} traversal inspect that subframe—unless
-    the embedding {{Document}} explicitly delegates the "{{tools}}" feature to the subframe via
-    <code>&lt;iframe allow="tools"&gt;</code>.
+    to {{ModelContext}} APIs ({{ModelContext/registerTool()}} and {{ModelContext/executeTool()}}) is
+    gated behind the "{{tools}}" [=policy-controlled feature=], whose [=policy-controlled
+    feature/default allowlist=] is <code>[=default allowlist/'self'=]</code>. Consequently, a
+    cross-origin <{iframe}> cannot register or execute tools unless the embedding {{Document}}
+    explicitly delegates the "{{tools}}" feature to the subframe via
+    <code>&lt;iframe allow="tools"&gt;</code>. ({{Window/getTools()}} itself is not gated by this
+    [=policy-controlled feature=], and operates on a {{WindowProxy}} reference held by the caller.)
   </li>
   <li>
     <strong>Tool Provider Opt-In ({{ModelContextRegisterToolOptions/exposedTo}})</strong>: A
-    {{Document}} registering a tool must explicitly opt in to cross-origin exposure by specifying
-    the permitted caller [=origins=] in {{ModelContextRegisterToolOptions/exposedTo}}. Each listed
-    [=origin=] must be a valid, [$is origin potentially trustworthy?|potentially trustworthy$]
-    [=origin=]. During both discovery ({{ModelContext/getTools()}}) and invocation
+    {{Document}} registering a tool needs to explicitly opt in to cross-origin exposure by
+    specifying the permitted caller [=origins=] in {{ModelContextRegisterToolOptions/exposedTo}}.
+    Each listed [=origin=] needs to be a valid, [$is origin potentially trustworthy?|potentially
+    trustworthy$] [=origin=]. During both discovery ({{Window/getTools()}}) and invocation
     ({{ModelContext/executeTool()}}), the [=user agent=] evaluates the [=tool is exposed to an
     origin=] algorithm, ensuring that only callers whose [=Document/origin=] is [=same origin=] with
     the tool owner or explicitly listed in {{ModelContextRegisterToolOptions/exposedTo}} can access
     the tool.
   </li>
   <li>
-    <strong>Tool Consumer Opt-In ({{ModelContextGetToolOptions/fromOrigins}})</strong>: Even when an
-    embedded cross-origin {{Document}} has been delegated <code>allow="tools"</code> and has exposed
-    a tool to its parent [=origin=] via {{ModelContextRegisterToolOptions/exposedTo}},
-    {{ModelContext/getTools()}} only returns tools from [=same origin=] {{Document}}s by default. To
-    discover tools from a cross-origin descendant [=navigable=], the calling {{Document}} must also
-    explicitly list the target [=origin=] in {{ModelContextGetToolOptions/fromOrigins}}.
+    <strong>Tool Consumer Opt-In ({{GetToolsOptions/fromOrigins}})</strong>: Even when a
+    cross-origin {{Document}} has exposed a tool to the caller's [=origin=] via
+    {{ModelContextRegisterToolOptions/exposedTo}}, {{Window/getTools()}} only returns tools from
+    [=same origin=] {{Document}}s by default. To discover tools from a cross-origin target
+    {{Window}} (such as an <{iframe}> or popup), the caller also needs to explicitly list the
+    expected target [=origin=] in {{GetToolsOptions/fromOrigins}}.
   </li>
 </ol>
 
 **Why Two-Sided Opt-In Matters**: Requiring mutual consent from both the tool provider
 ({{ModelContextRegisterToolOptions/exposedTo}}) and the tool consumer
-({{ModelContextGetToolOptions/fromOrigins}}) prevents both unauthorized cross-origin actuation and
+({{GetToolsOptions/fromOrigins}}) prevents both unauthorized cross-origin actuation and
 unsolicited tool-list pollution. Without provider opt-in
-({{ModelContextRegisterToolOptions/exposedTo}}), a malicious parent page could invoke internal tools
-inside an embedded third-party widget that were intended only for [=same origin=] use. Conversely,
-without consumer opt-in ({{ModelContextGetToolOptions/fromOrigins}}), a compromised or untrusted
-third-party <{iframe}> could unilaterally expose tools with deceptive names or prompt-injected
-descriptions ([[#metadata-description-attacks]]) into the parent page's {{ModelContext/getTools()}}
-results.
+({{ModelContextRegisterToolOptions/exposedTo}}), a malicious page holding a {{WindowProxy}}
+reference could invoke internal tools inside an embedded third-party widget or popup that were
+intended only for [=same origin=] use. Conversely, without consumer opt-in
+({{GetToolsOptions/fromOrigins}}), if a cross-origin <{iframe}> or popup navigates or redirects to
+an unexpected or untrusted [=origin=], that [=origin=] could unilaterally expose tools with
+deceptive names or prompt-injected descriptions ([[#metadata-description-attacks]]) into the
+caller's {{Window/getTools()}} results.
 
 ```js
 // 1. Parent document (https://app.example.com) explicitly delegates the "tools"
 //    feature to the embedded widget (<iframe src="https://widget.example.org" allow="tools">)
-//    and explicitly requests tools from that origin via `fromOrigins`:
-const tools = await document.modelContext.getTools({
+//    and explicitly requests tools from that iframe's Window via `fromOrigins`:
+const tools = await iframe.contentWindow.getTools({
   fromOrigins: ["https://widget.example.org"]
 });
 
@@ -2362,13 +2446,13 @@ remain:
 <ul>
   <li>
     <strong>Direct Cross-Origin Exposure</strong>: Even when two [=origins=] mutually opt in via
-    {{ModelContextRegisterToolOptions/exposedTo}} and {{ModelContextGetToolOptions/fromOrigins}},
-    they remain separate trust domains: tool providers must still treat caller-supplied arguments as
-    untrusted input, and callers must treat cross-origin tool descriptions and return values as
-    untrusted data (see [[#prompt-injection]]). Additionally, because {{ModelContext/getTools()}}
-    aggregates tools across all descendant frames at the [=origin=] level, callers should inspect
-    {{Tool/origin}} and {{Tool/source}} on each {{Tool}} to disambiguate tools when multiple
-    subframes or [=origins=] expose tools with the same {{Tool/name}}.
+    {{ModelContextRegisterToolOptions/exposedTo}} and {{GetToolsOptions/fromOrigins}}, they remain
+    separate trust domains: tool providers still need to treat caller-supplied arguments as
+    untrusted input, and callers need to treat cross-origin tool descriptions and return values as
+    untrusted data (see [[#prompt-injection]]). When callers query multiple target {{Window}}s or
+    allow multiple [=origins=] via {{GetToolsOptions/fromOrigins}}, they can inspect {{Tool/origin}}
+    and {{Tool/source}} on each {{Tool}} to identify which window and [=origin=] each tool came
+    from.
   </li>
   <li>
     <strong>Agent-Mediated Cross-Origin State Transfer</strong>: Where an external or
