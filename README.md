@@ -349,15 +349,15 @@ Any document in the tree matching these origins (and allowed to use `tools` perm
 - Receive the `toolchange` event on its `document.modelContext` when the tool is registered or unregistered.
 - Be able to discover and run the tools
 
-#### Discovering and running tools: `getTools()` and `executeTool()`
+#### Discovering and running tools: `window.getTools()` and `executeTool()`
 
-Once tools are registered, in-page agents can discover and invoke them using `getTools()` and `executeTool()`.
+Once tools are registered, in-page agents can discover and invoke them using [`window.getTools()`](https://webmachinelearning.github.io/webmcp/#dom-window-gettools) and `document.modelContext.executeTool()`.
 
-Calling `document.modelContext.getTools()` returns a promise that resolves with an array of [`Tool`](https://webmachinelearning.github.io/webmcp/#tool) objects. Each `Tool` exposes the tool's `name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `origin`, and `source` (the owner window). By default, `getTools()` only returns tools registered by documents same-origin with the caller in the frame tree. To retrieve cross-origin tools, you must explicitly list their origins in the `fromOrigins` option. This array only supports secure origins.
+Calling `getTools()` on a target `Window` or `WindowProxy` (such as `window`, `iframe.contentWindow`, `window.parent`, `window.top`, `window.opener`, or a popup returned by `window.open()`) returns a promise that resolves with an array of [`Tool`](https://webmachinelearning.github.io/webmcp/#tool) objects registered on that target window's active document and exposed to the caller. Each `Tool` exposes the tool's `name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `origin`, and `source` (the owner window). By default, `getTools()` only returns tools when the target window's active document is same-origin with the caller. To retrieve tools from a cross-origin target window, you must explicitly list its expected origin in the [`fromOrigins`](https://webmachinelearning.github.io/webmcp/#dom-gettoolsoptions-fromorigins) option. This array only supports secure origins. `window.getTools()` is accessible cross-origin (like `window.postMessage()`), is not gated by the `tools` permissions policy, and always returns the promise and `Tool` objects in the caller's realm.
 
 ```js
-// Discover tools exposed by same-origin frames in the tree (default)
-const tools = await document.modelContext.getTools();
+// Discover tools registered on the current window (default: same-origin only)
+const tools = await window.getTools();
 
 for (const tool of tools) {
   console.log(`Tool: ${tool.name} (from ${tool.origin})`);
@@ -366,17 +366,16 @@ for (const tool of tools) {
   console.log(`Output schema:`, tool.outputSchema);
 }
 
-// Discover additional tools provided by a cross-origin frame (in addition to
-// same-origin ones):
-const crossOriginTools = await document.modelContext.getTools({
+// Discover tools provided by a cross-origin iframe:
+const crossOriginTools = await iframe.contentWindow.getTools({
   fromOrigins: ["https://trusted-partner.example"]
 });
 ```
 
-An agent executes a discovered `Tool` by passing it and input arguments along to `document.modelContext.executeTool()`. The browser securely mediates the execution, ensuring the [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextregistertooloptions-exposedto) and [`fromOrigins`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextgettooloptions-fromorigins) agree, and the tool runs in the tool owner's execution context. `Tool` objects can only be obtained from `getTools()`, and each one refers to the specific tool registration it was returned for: if that tool is unregistered, executing the `Tool` fails, even if a new tool is later registered under the same name.
+An agent executes a discovered `Tool` by passing it and input arguments along to `document.modelContext.executeTool()`. The browser securely mediates the execution, ensuring the [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextregistertooloptions-exposedto) and [`fromOrigins`](https://webmachinelearning.github.io/webmcp/#dom-gettoolsoptions-fromorigins) agree, and the tool runs in the tool owner's execution context. `Tool` objects can only be obtained from `getTools()`, and each one refers to the specific tool registration it was returned for: if that tool is unregistered, executing the `Tool` fails, even if a new tool is later registered under the same name.
 
 ```js
-const tools = await document.modelContext.getTools();
+const tools = await window.getTools();
 const addTodoTool = tools.find(t => t.name === "add-todo");
 
 if (addTodoTool) {
@@ -417,7 +416,7 @@ When tools are added, removed, or updated dynamically (such as when user interac
 
 ```js
 document.modelContext.addEventListener("toolchange", async () => {
-  const currentTools = await document.modelContext.getTools();
+  const currentTools = await window.getTools();
   updateAgentToolRegistry(currentTools);
 });
 ```
