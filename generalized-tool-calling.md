@@ -30,7 +30,7 @@ dictionary ToolExecuteCallbackOptions {
 // https://html.spec.whatwg.org/C#serializable-objects
 callback ToolExecuteCallback = Promise<any> (object inputObject, ToolExecuteCallbackOptions options);
 dictionary ToolManagerRegisterToolOptions {
-  sequence<USVString> exposedTo;
+  sequence<USVString> exposedTo = [];
   AbortSignal signal;
 };
 
