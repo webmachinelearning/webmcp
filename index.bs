@@ -559,21 +559,21 @@ internal value=] |uuid|, are as follows. The |completionSteps| algorithm takes a
 
     <div class=example id=unregistration-execution-race>
      <xmp class=language-js>
-     // -- Tool owner document (in an iframe). --
+     // -- Tool owner document. --
      const oldInputSchema = {...};
      const newInputSchema = {...};
      const ac = new AbortController();
      document.modelContext.registerTool({..., inputSchema: oldInputSchema}, {signal: ac.signal});
 
-     // -- Executing document (parent). --
-     const [oldTool] = await iframe.contentWindow.getTools();
+     // -- Executing document. --
+     const [oldTool] = await window.getTools();
 
-     // -- Tool owner document (in an iframe). --
+     // -- Tool owner document. --
      // Unregister, and quickly re-register with an updated input schema.
      ac.abort();
      document.modelContext.registerTool({..., inputSchema: newInputSchema});
 
-     // -- Executing document (parent). --
+     // -- Executing document. --
      //
      // `oldTool` refers to the old tool, so this rejects with a "NotFoundError"
      // DOMException rather than executing the new tool.
@@ -781,12 +781,6 @@ partial interface Window {
 };
 </xmp>
 
-Issue(#391): Consider whether {{Window/getTools()}} should return a map instead of a sequence of
-{{Tool}} objects.
-
-Issue(#368): Consider supporting composed tool-set discovery across descendant frames rather than
-querying only the target {{Window}}'s active {{Document}}.
-
 To enable cross-origin tool discovery via a {{WindowProxy}} (such as
 {{HTMLIFrameElement/contentWindow}}, {{Window/parent}}, {{Window/top}}, {{Window/opener}}, or a
 window returned by {{Window/open()}}), this specification extends [[!HTML]] as follows:
@@ -806,9 +800,6 @@ Note: Creating the cross-origin wrapper function regardless of whether |O| itsel
 context=] avoids leaking whether a cross-origin {{Window}} is a [=secure context=]. Calling
 {{Window/getTools()}} on a cross-origin non-secure {{Window}} resolves to an empty list, because a
 non-secure {{Document}} cannot register any tools.
-
-Issue: Upstream the `[SecureContext]` handling for [$CrossOriginProperties$] and
-[$CrossOriginGetOwnPropertyHelper$] to [[!HTML]].
 
 <dl class="domintro">
   <dt><code><var ignore>window</var>.{{Window/getTools(options)}}</code></dt>
