@@ -635,6 +635,8 @@ internal value=] |uuid|, run these steps:
 
        1. [=map/Remove=] |localExecutions|[|uuid|].
 
+       1. If |v| is undefined, then set |v| to null.
+
        1. Let |serializedResult| be the result of [=serializing a JavaScript value to a JSON
           string=] given |v|. If this throws an exception, then run |completionSteps| given null
           and [=tool execution error/unserializable result=], and abort these steps.
@@ -823,7 +825,7 @@ is.
   <dt><code><var ignore>document</var>.{{Document/modelContext}}.{{ModelContext/executeTool(tool, inputObject, options)}}</code></dt>
   <dd>
     <p>Executes a tool on the document it was registered on. Returns a promise that resolves to the
-    stringified result of the tool's execution.</p>
+    result of the tool's execution as a JSON string.</p>
 
     <p><var ignore>tool</var> is a {{Tool}}, retrieved by {{ModelContext/getTools()}}. It
     identifies the exact tool registration that {{ModelContext/getTools()}} returned, so if that
