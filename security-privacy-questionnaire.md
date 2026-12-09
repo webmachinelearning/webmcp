@@ -97,7 +97,7 @@ A disconnected document's tools are no longer discoverable or invokable by agent
 - In-page agents: the caller's Promise will be rejected
 - Built-in agents: the agent will be notified that the tool call failed
 
-Note: this behavior is not yet spec'd but is the intended direction.
+Note: the in-page rejection is specified in the [unloading document cleanup steps](https://webmachinelearning.github.io/webmcp/#target-destroyed-cleanup); the built-in agent notification remains implementation-defined.
 
 > 20. Does your spec define when and how new kinds of errors should be raised?
 
@@ -111,4 +111,4 @@ No.
 
 We would like to surface a risk not directly surfaced by this questionnaire: agents browsing multiple origins may carry state from one origin to another if not handled securely by the user agent. This risk is inherent to multi-origin agent browsing and exists independently of WebMCP.
 
-This section is currently marked as TODO in the draft spec, and we intend to update it with our analysis soon. See [Violation of Same-Origin Boundaries](https://webmachinelearning.github.io/webmcp/#violation-same-origin-boundaries).
+See [Interaction with the Same-Origin Policy](https://webmachinelearning.github.io/webmcp/#interaction-with-same-origin-policy).
