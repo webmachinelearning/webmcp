@@ -4,7 +4,7 @@ This document shows the implementation status of WebMCP across different browser
 
 The [`@w3c/webmcp-polyfill`](https://www.npmjs.com/package/@w3c/webmcp-polyfill) npm package provides `document.modelContext` where it isn't natively available, so pages can register and test tools. Connecting to a browser agent still requires native browser support.
 
-<a href="#brave"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/brave/brave_128x128.png" alt="Brave logo"></a> <a href="#chatgpt-desktop"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/openai-white.svg"><source media="(prefers-color-scheme: light)" srcset="assets/openai.svg"><img width=64 src="assets/openai.svg" alt="OpenAI logo"></picture></a> <a href="#chrome"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/chrome/chrome_128x128.png" alt="Chrome logo"></a> <a href="#edge"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/edge/edge_128x128.png" alt="Edge logo"></a> <a href="#firefox"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/firefox/firefox_128x128.png" alt="Firefox logo"></a> <a href="#meta-ray-ban-display"><img width=64 src="assets/meta.svg" alt="Meta logo"></a> <a href="#safari"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/safari/safari_128x128.png" alt="Safari logo"></a>
+<a href="#brave"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/brave/brave_128x128.png" alt="Brave logo"></a> <a href="#chatgpt-desktop"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/openai-white.svg"><source media="(prefers-color-scheme: light)" srcset="assets/openai.svg"><img width=64 src="assets/openai.svg" alt="OpenAI logo"></picture></a> <a href="#chrome"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/chrome/chrome_128x128.png" alt="Chrome logo"></a> <a href="#edge"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/edge/edge_128x128.png" alt="Edge logo"></a> <a href="#firefox"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/firefox/firefox_128x128.png" alt="Firefox logo"></a> <a href="#meta-ray-ban-display"><img width=64 src="assets/meta.svg" alt="Meta logo"></a> <a href="#opera"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/opera/opera_128x128.png" alt="Opera logo"></a> <a href="#safari"><img width=64 src="https://raw.githubusercontent.com/alrra/browser-logos/master/src/safari/safari_128x128.png" alt="Safari logo"></a>
 
 # Brave
 
@@ -42,6 +42,12 @@ Refer to Chrome implementation status for platform support.
 WebMCP for [Web Apps](https://wearables.developer.meta.com/docs/develop/webapps/agent-tools) is coming soon, letting Meta AI on the glasses call tools registered with `document.modelContext.registerTool()`.
 
 It is off by default and enabled per device, either in Developer Mode or for wearers in the rollout.
+
+# Opera
+
+WebMCP is supported in Opera AI (Opera One, Opera GX, and Opera Air) and Neon Chat (Opera Neon).
+
+* [Announcement blog post](https://blogs.opera.com/news/2026/12/opera-is-the-first-browser-company-to-let-its-built-in-ai-work-with-websites-ai-tools-through-webmcp/)
 
 # Safari
 
