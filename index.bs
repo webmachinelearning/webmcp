@@ -108,6 +108,7 @@ spec: SECURE-CONTEXTS; urlPrefix: https://w3c.github.io/webappsec-secure-context
 spec: ECMASCRIPT; urlPrefix: https://tc39.es/ecma262/
   type: dfn
     text: is an object; url: sec-object-type
+    text: realm; url: realm
 </pre>
 <pre class="biblio">
 {
@@ -267,17 +268,50 @@ An <dfn>annotations</dfn> is a [=struct=] with the following [=struct/items=]:
 
 <dl dfn-for="annotations">
   : <dfn>read-only hint</dfn>
-  :: a [=boolean=], initially false.
+  :: a [=boolean=]-or-null, initially null.
 
   : <dfn>untrusted content hint</dfn>
-  :: a [=boolean=], initially false.
+  :: a [=boolean=]-or-null, initially null.
 
   : <dfn>consequential hint</dfn>
-  :: a [=boolean=], initially false.
+  :: a [=boolean=]-or-null, initially null.
 
   : <dfn>debugging</dfn>
-  :: a [=boolean=], initially false.
+  :: a [=boolean=]-or-null, initially null.
 </dl>
+
+Note: Each of these [=struct/items=] is null when the author did not provide the corresponding
+member. This lets consumers distinguish a member that was not set from one that was explicitly set
+to false. See <a href="https://github.com/webmachinelearning/webmcp/issues/53">#53</a>.
+
+<div algorithm>
+To <dfn>convert annotations to a JavaScript value</dfn> given an [=annotations=] |annotations|
+and a [=realm=] |realm|, run these steps:
+
+1. Let |dictionary| be an empty {{ToolAnnotations}} dictionary.
+
+1. If |annotations|'s [=annotations/read-only hint=] is not null, then [=map/set=]
+   |dictionary|["{{ToolAnnotations/readOnlyHint}}"] to |annotations|'s [=annotations/read-only
+   hint=].
+
+1. If |annotations|'s [=annotations/untrusted content hint=] is not null, then [=map/set=]
+   |dictionary|["{{ToolAnnotations/untrustedContentHint}}"] to |annotations|'s
+   [=annotations/untrusted content hint=].
+
+1. If |annotations|'s [=annotations/consequential hint=] is not null, then [=map/set=]
+   |dictionary|["{{ToolAnnotations/consequentialHint}}"] to |annotations|'s
+   [=annotations/consequential hint=].
+
+1. If |annotations|'s [=annotations/debugging=] is not null, then [=map/set=]
+   |dictionary|["{{ToolAnnotations/debugging}}"] to |annotations|'s [=annotations/debugging=].
+
+1. Return the result of [=converted to a JavaScript value|converting=] |dictionary| to a
+   JavaScript value in |realm|.
+
+   Note: Members that were not [=map/set=] are absent from the resulting object, rather than
+   being false.
+
+</div>
 
 A <dfn>tool execution error</dfn> represents the reason that a tool execution failed. It is one of
 the values in the following table, each of which has a <dfn for="tool execution error">corresponding
@@ -1009,16 +1043,20 @@ The <dfn method for=ModelContext>registerTool(<var>tool</var>, <var>options</var
       [=annotations=] with the following [=struct/items=]:
 
       : [=annotations/read-only hint=]
-      :: |tool|'s {{ModelContextTool/annotations}}'s {{ToolAnnotations/readOnlyHint}}
+      :: |tool|'s {{ModelContextTool/annotations}}'s {{ToolAnnotations/readOnlyHint}} if it
+         [=map/exists=], and null otherwise
 
       : [=annotations/untrusted content hint=]
-      :: |tool|'s {{ModelContextTool/annotations}}'s {{ToolAnnotations/untrustedContentHint}}
+      :: |tool|'s {{ModelContextTool/annotations}}'s {{ToolAnnotations/untrustedContentHint}} if
+         it [=map/exists=], and null otherwise
 
       : [=annotations/consequential hint=]
-      :: |tool|'s {{ModelContextTool/annotations}}'s {{ToolAnnotations/consequentialHint}}
+      :: |tool|'s {{ModelContextTool/annotations}}'s {{ToolAnnotations/consequentialHint}} if it
+         [=map/exists=], and null otherwise
 
       : [=annotations/debugging=]
-      :: |tool|'s {{ModelContextTool/annotations}}'s {{ToolAnnotations/debugging}}
+      :: |tool|'s {{ModelContextTool/annotations}}'s {{ToolAnnotations/debugging}} if it
+         [=map/exists=], and null otherwise
 
    : [=tool definition/exposed origins=]
    :: |exposed origins|
@@ -1198,15 +1236,8 @@ The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps
 
             : [=Tool/annotations=]
             :: null if |tool definition|'s [=tool definition/annotations=] is null. Otherwise, the
-               result of [=converted to a JavaScript value|converting to a JavaScript value=], in
-               |realm|, a {{ToolAnnotations}} dictionary whose {{ToolAnnotations/readOnlyHint}} is
-               |tool definition|'s [=tool definition/annotations=]'s [=annotations/read-only hint=],
-               {{ToolAnnotations/untrustedContentHint}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/untrusted content hint=],
-               {{ToolAnnotations/consequentialHint}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/consequential hint=], and
-               {{ToolAnnotations/debugging}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/debugging=].
+               result of [=converting annotations to a JavaScript value=] given |tool definition|'s
+               [=tool definition/annotations=] and |realm|.
 
          1. [=list/Append=] |newTool| to |tools|.
 
@@ -1406,10 +1437,10 @@ dictionary ModelContextTool {
 };
 
 dictionary ToolAnnotations {
-  boolean readOnlyHint = false;
-  boolean untrustedContentHint = false;
-  boolean consequentialHint = false;
-  boolean debugging = false;
+  boolean readOnlyHint;
+  boolean untrustedContentHint;
+  boolean consequentialHint;
+  boolean debugging;
 };
 
 dictionary ToolExecuteCallbackOptions {
@@ -1466,7 +1497,8 @@ callback ToolExecuteCallback = Promise<any> (object inputObject, ToolExecuteCall
   </dd>
 </dl>
 
-The {{ToolAnnotations}} dictionary provides optional metadata about a tool:
+The {{ToolAnnotations}} dictionary provides optional metadata about a tool. Its members
+intentionally have no default values, so that consumers can tell whether a member was set.
 
 <dl class="domintro">
   : <code><var ignore>annotations</var>["{{ToolAnnotations/readOnlyHint}}"]</code>
