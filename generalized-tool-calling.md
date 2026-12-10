@@ -83,7 +83,7 @@ Open Issues
 
 ## Tool discovery
 
-These APIs let a caller find the tools of a target browsing context's active `Document` and be notified when these tools change. The caller needs a `WindowProxy` for the target: `iframe.contentWindow`, `window.parent`, `window.top`, `window.opener`, or a popup returned by `window.open()`. [fromOrigins](https://webmachinelearning.github.io/webmcp/#dom-modelcontextgettooloptions-fromorigins) remains the same as the existing spec.
+These APIs let a caller find the tools of a target browsing context's active `Document` and be notified when these tools change. The caller needs a `WindowProxy` for the target: `iframe.contentWindow`, `window.parent`, `window.top`, `window.opener`, or a popup returned by `window.open()`. [fromOrigins](https://webmachinelearning.github.io/webmcp/#dom-gettoolsoptions-fromorigins) remains the same as the existing spec.
 
 ```js
 partial interface Window {
