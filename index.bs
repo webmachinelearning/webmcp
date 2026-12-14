@@ -921,7 +921,7 @@ are:
    U+002D (-), or U+002E (.), then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
 
-1. Let |properties| be null.
+1. Let |natural language properties| be null.
 
 1. If |tool|'s {{ToolManagerTool/naturalLanguageProperties}} [=map/exists=], then:
 
@@ -938,7 +938,7 @@ are:
       {{NaturalLanguageProperties/outputSchema}}. If [=serializing a tool schema=] threw an
       exception, then return [=a promise rejected with=] that exception.
 
-   1. Set |properties| to a new [=natural language properties=], with the following
+   1. Set |natural language properties| to a new [=natural language properties=], with the following
       [=struct/items=]:
 
       : [=natural language properties/title=]
@@ -1027,7 +1027,7 @@ are:
    :: |tool name|
 
    : [=tool definition/natural language properties=]
-   :: |properties|
+   :: |natural language properties|
 
    : [=tool definition/execute steps=]
    :: An algorithm that takes a {{Document}} |targetDocument|, a [=string=] |inputArguments|, an
