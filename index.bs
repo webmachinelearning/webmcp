@@ -1100,8 +1100,8 @@ The {{ToolManagerTool}} dictionary describes a tool registered with {{ToolManage
 <xmp class="idl">
 dictionary ToolManagerTool {
   required DOMString name;
-  required ToolExecuteCallback execute;
   NaturalLanguageProperties naturalLanguageProperties;
+  required ToolExecuteCallback execute;
 };
 
 dictionary NaturalLanguageProperties {
@@ -1134,18 +1134,18 @@ callback ToolExecuteCallback = Promise<any> (object inputObject, ToolExecuteCall
     <p>A name for the tool. This is used by [=agents=] to reference the tool when making tool calls.
   </dd>
 
+  <dt><code><var ignore>tool</var>["{{ToolManagerTool/naturalLanguageProperties}}"]</code></dt>
+  <dd>
+    <p>Properties that describe the tool in natural language, for [=agents=]. Only tools with
+    natural language properties are exposed to the [=browser agent=].
+  </dd>
+
   <dt><code><var ignore>tool</var>["{{ToolManagerTool/execute}}"]</code></dt>
   <dd>
     <p>A callback function that is invoked when an [=agent=] calls the tool. The function receives
     the input parameters and execution options.
 
     <p>The function can be asynchronous and return a promise, in which case the [=agent=] will receive the result once the promise is resolved.
-  </dd>
-
-  <dt><code><var ignore>tool</var>["{{ToolManagerTool/naturalLanguageProperties}}"]</code></dt>
-  <dd>
-    <p>Properties that describe the tool in natural language, for [=agents=]. Only tools with
-    natural language properties are exposed to the [=browser agent=].
   </dd>
 </dl>
 
