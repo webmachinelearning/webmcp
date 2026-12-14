@@ -247,11 +247,11 @@ A <dfn>natural language properties</dfn> is a [=struct=] with the following [=st
   :: a [=string=].
 
   : <dfn>input schema</dfn>
-  :: a JSON [=string=] representing a JSON Schema object [[!JSON-SCHEMA]], as returned by the
+  :: a [=string=] representing a JSON Schema object [[!JSON-SCHEMA]], as returned by the
      [=serialize a tool schema=] algorithm.
 
   : <dfn>output schema</dfn>
-  :: a JSON [=string=] representing a JSON Schema object [[!JSON-SCHEMA]], as returned by the
+  :: a [=string=] representing a JSON Schema object [[!JSON-SCHEMA]], as returned by the
      [=serialize a tool schema=] algorithm.
 
   : <dfn>annotations</dfn>
