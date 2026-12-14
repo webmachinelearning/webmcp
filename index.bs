@@ -214,6 +214,29 @@ A <dfn>tool definition</dfn> is a [=struct=] with the following [=struct/items=]
      consist of [=ASCII alphanumeric=] [=code points=], U+005F LOW LINE (_),
      U+002D HYPHEN-MINUS (-), and U+002E FULL STOP (.).
 
+  : <dfn>natural language properties</dfn>
+  :: a [=natural language properties=]-or-null.
+
+     Note: This is null when the tool was registered without
+     {{ToolManagerTool/naturalLanguageProperties}}. Such a tool can be discovered and executed by
+     other documents, but is not exposed to the [=browser agent=].
+
+  : <dfn>execute steps</dfn>
+  :: an algorithm that takes a {{Document}} <var ignore>targetDocument</var>, a [=string=] <var
+     ignore>inputArguments</var>, an algorithm <var ignore>completionSteps</var> that takes a
+     [=string=]-or-null and a [=tool execution error=]-or-null, and a [=unique internal value=]
+     <var ignore>uuid</var>.
+
+     Note: These steps [=invoke the execute callback=] of the {{ToolManagerTool}} passed to
+     {{ToolManager/registerTool()}}.
+
+  : <dfn>exposed origins</dfn>
+  :: a [=list=] of [=origins=], initially [=list/empty=].
+</dl>
+
+A <dfn>natural language properties</dfn> is a [=struct=] with the following [=struct/items=]:
+
+<dl dfn-for="natural language properties">
   : <dfn>title</dfn>
   :: a [=string=]-or-null representing a human-readable title of the tool for use in user interfaces.
 
@@ -231,20 +254,8 @@ A <dfn>tool definition</dfn> is a [=struct=] with the following [=struct/items=]
   :: a JSON [=string=] representing a JSON Schema object [[!JSON-SCHEMA]], as returned by the
      [=serialize a tool schema=] algorithm.
 
-  : <dfn>execute steps</dfn>
-  :: an algorithm that takes a {{Document}} <var ignore>targetDocument</var>, a [=string=] <var
-     ignore>inputArguments</var>, an algorithm <var ignore>completionSteps</var> that takes a
-     [=string=]-or-null and a [=tool execution error=]-or-null, and a [=unique internal value=]
-     <var ignore>uuid</var>.
-
-     Note: These steps [=invoke the execute callback=] of the {{ToolManagerTool}} passed to
-     {{ToolManager/registerTool()}}.
-
   : <dfn>annotations</dfn>
   :: an [=annotations=]-or-null.
-
-  : <dfn>exposed origins</dfn>
-  :: a [=list=] of [=origins=], initially [=list/empty=].
 </dl>
 
 A <dfn>local pending tool execution</dfn> is a [=struct=] with the following [=struct/items=]:
@@ -901,11 +912,6 @@ are:
 
 1. Let |tool name| be |tool|'s {{ToolManagerTool/name}}.
 
-1. Let |properties| be |tool|'s {{ToolManagerTool/naturalLanguageProperties}}.
-
-1. Let |tool title| be |properties|'s {{NaturalLanguageProperties/title}} if it [=map/exists=], and
-   null otherwise.
-
 1. If |tool map|'s [=map/values=] [=list/contains=] a [=tool definition=] whose [=tool
    definition/name=] is |tool name|, then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
@@ -915,32 +921,70 @@ are:
    U+002D (-), or U+002E (.), then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
 
-1. If |properties|'s {{NaturalLanguageProperties/description}} is the empty string, then return [=a
-   promise rejected with=] an "{{InvalidStateError}}" {{DOMException}}.
+1. Let |properties| be null.
 
-1. Let |stringified input schema| be the result of [=serializing a tool schema=] given
-   |properties|'s {{NaturalLanguageProperties/inputSchema}}. If [=serializing a tool schema=] threw
-   an exception, then return [=a promise rejected with=] that exception.
+1. If |tool|'s {{ToolManagerTool/naturalLanguageProperties}} [=map/exists=], then:
 
-1. Let |stringified output schema| be the result of [=serializing a tool schema=] given
-   |properties|'s {{NaturalLanguageProperties/outputSchema}}. If [=serializing a tool schema=] threw
-   an exception, then return [=a promise rejected with=] that exception.
+   1. Let |nlp| be |tool|'s {{ToolManagerTool/naturalLanguageProperties}}.
+
+   1. If |nlp|'s {{NaturalLanguageProperties/description}} is the empty string, then return [=a
+      promise rejected with=] an "{{InvalidStateError}}" {{DOMException}}.
+
+   1. Let |stringified input schema| be the result of [=serializing a tool schema=] given |nlp|'s
+      {{NaturalLanguageProperties/inputSchema}}. If [=serializing a tool schema=] threw an
+      exception, then return [=a promise rejected with=] that exception.
+
+   1. Let |stringified output schema| be the result of [=serializing a tool schema=] given |nlp|'s
+      {{NaturalLanguageProperties/outputSchema}}. If [=serializing a tool schema=] threw an
+      exception, then return [=a promise rejected with=] that exception.
+
+   1. Set |properties| to a new [=natural language properties=], with the following
+      [=struct/items=]:
+
+      : [=natural language properties/title=]
+      :: |nlp|'s {{NaturalLanguageProperties/title}} if it [=map/exists=], and null otherwise
+
+      : [=natural language properties/description=]
+      :: |nlp|'s {{NaturalLanguageProperties/description}}
+
+      : [=natural language properties/input schema=]
+      :: |stringified input schema|
+
+      : [=natural language properties/output schema=]
+      :: |stringified output schema|
+
+      : [=natural language properties/annotations=]
+      :: null if |nlp|'s {{NaturalLanguageProperties/annotations}} does not [=map/exist=].
+         Otherwise, an [=annotations=] with the following [=struct/items=]:
+
+         : [=annotations/read-only hint=]
+         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s {{ToolAnnotations/readOnlyHint}}
+
+         : [=annotations/untrusted content hint=]
+         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s
+            {{ToolAnnotations/untrustedContentHint}}
+
+         : [=annotations/consequential hint=]
+         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s
+            {{ToolAnnotations/consequentialHint}}
+
+         : [=annotations/debugging=]
+         :: |nlp|'s {{NaturalLanguageProperties/annotations}}'s {{ToolAnnotations/debugging}}
 
 1. If |tool owner| is not [=Document/fully active=], then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
 
    Note: |tool owner| was already checked for being [=Document/fully active=] above, but serializing
-   |properties|'s {{NaturalLanguageProperties/inputSchema}} or
-   {{NaturalLanguageProperties/outputSchema}} can run script (e.g., a `toJSON()` method) that makes
-   |tool owner| no longer [=Document/fully active=], for example by removing its <{iframe}>.
+   the {{NaturalLanguageProperties/inputSchema}} or {{NaturalLanguageProperties/outputSchema}} can
+   run script (e.g., a `toJSON()` method) that makes |tool owner| no longer [=Document/fully
+   active=], for example by removing its <{iframe}>.
 
 1. If |tool map|'s [=map/values=] [=list/contains=] a [=tool definition=] whose [=tool
    definition/name=] is |tool name|, then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
 
-   Note: Similarly, script run while serializing |properties|'s
-   {{NaturalLanguageProperties/inputSchema}} or {{NaturalLanguageProperties/outputSchema}} can
-   register another tool named |tool name|.
+   Note: Similarly, script run while serializing the {{NaturalLanguageProperties/inputSchema}} or
+   {{NaturalLanguageProperties/outputSchema}} can register another tool named |tool name|.
 
 1. If |options|'s {{ToolManagerRegisterToolOptions/signal}} [=map/exists=] and is
    [=AbortSignal/aborted=], then return [=a promise rejected with=] |options|'s
@@ -982,43 +1026,13 @@ are:
    : [=tool definition/name=]
    :: |tool name|
 
-   : [=tool definition/title=]
-   :: |tool title|
-
-   : [=tool definition/description=]
-   :: |properties|'s {{NaturalLanguageProperties/description}}
-
-   : [=tool definition/input schema=]
-   :: |stringified input schema|
-
-   : [=tool definition/output schema=]
-   :: |stringified output schema|
+   : [=tool definition/natural language properties=]
+   :: |properties|
 
    : [=tool definition/execute steps=]
    :: An algorithm that takes a {{Document}} |targetDocument|, a [=string=] |inputArguments|, an
       algorithm |completionSteps|, and a [=unique internal value=] |uuid|, and [=invokes the execute
       callback=] given |tool|, |targetDocument|, |inputArguments|, |completionSteps|, and |uuid|.
-
-   : [=tool definition/annotations=]
-   :: null if |properties|'s {{NaturalLanguageProperties/annotations}} does not [=map/exist=].
-      Otherwise, an
-      [=annotations=] with the following [=struct/items=]:
-
-      : [=annotations/read-only hint=]
-      :: |properties|'s {{NaturalLanguageProperties/annotations}}'s
-         {{ToolAnnotations/readOnlyHint}}
-
-      : [=annotations/untrusted content hint=]
-      :: |properties|'s {{NaturalLanguageProperties/annotations}}'s
-         {{ToolAnnotations/untrustedContentHint}}
-
-      : [=annotations/consequential hint=]
-      :: |properties|'s {{NaturalLanguageProperties/annotations}}'s
-         {{ToolAnnotations/consequentialHint}}
-
-      : [=annotations/debugging=]
-      :: |properties|'s {{NaturalLanguageProperties/annotations}}'s
-         {{ToolAnnotations/debugging}}
 
    : [=tool definition/exposed origins=]
    :: |exposed origins|
@@ -1087,7 +1101,7 @@ The {{ToolManagerTool}} dictionary describes a tool registered with {{ToolManage
 dictionary ToolManagerTool {
   required DOMString name;
   required ToolExecuteCallback execute;
-  required NaturalLanguageProperties naturalLanguageProperties;
+  NaturalLanguageProperties naturalLanguageProperties;
 };
 
 dictionary NaturalLanguageProperties {
@@ -1130,7 +1144,8 @@ callback ToolExecuteCallback = Promise<any> (object inputObject, ToolExecuteCall
 
   <dt><code><var ignore>tool</var>["{{ToolManagerTool/naturalLanguageProperties}}"]</code></dt>
   <dd>
-    <p>Properties that describe the tool in natural language, for [=agents=].
+    <p>Properties that describe the tool in natural language, for [=agents=]. Only tools with
+    natural language properties are exposed to the [=browser agent=].
   </dd>
 </dl>
 
@@ -1349,6 +1364,9 @@ The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps
 
       1. [=list/For each=] (|tool definition|, |targetDocument|) of |discoveredTools|:
 
+         1. Let |properties| be |tool definition|'s [=tool definition/natural language
+            properties=].
+
          1. Let |newTool| be a [=new=] {{Tool}} object created in |realm|, whose members are set
             as follows:
 
@@ -1359,25 +1377,29 @@ The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps
             :: |tool definition|'s [=tool definition/name=]
 
             : [=Tool/title=]
-            :: |tool definition|'s [=tool definition/title=] if it is non-null; otherwise the empty
-               string.
+            :: the empty string if |properties| is null, or if |properties|'s [=natural language
+               properties/title=] is null; otherwise |properties|'s [=natural language
+               properties/title=].
 
                Issue(#224): Consider not defaulting to the empty string.
 
             : [=Tool/description=]
-            :: |tool definition|'s [=tool definition/description=]
+            :: the empty string if |properties| is null; otherwise |properties|'s [=natural
+               language properties/description=].
 
             : [=Tool/input schema=]
-            :: the result of [=parse a JSON string to a JavaScript value=], in |realm|, given |tool
-               definition|'s [=tool definition/input schema=].
+            :: null if |properties| is null; otherwise the result of [=parse a JSON string to a
+               JavaScript value=], in |realm|, given |properties|'s [=natural language
+               properties/input schema=].
 
                Note: This will never throw an exception, and always produces an {{object}},
                because the string stored in the tool definition was produced by [=serialize a
                tool schema=].
 
             : [=Tool/output schema=]
-            :: the result of [=parse a JSON string to a JavaScript value=], in |realm|, given |tool
-               definition|'s [=tool definition/output schema=].
+            :: null if |properties| is null; otherwise the result of [=parse a JSON string to a
+               JavaScript value=], in |realm|, given |properties|'s [=natural language
+               properties/output schema=].
 
                Note: This will never throw an exception, and always produces an {{object}},
                because the string stored in the tool definition was produced by [=serialize a
@@ -1390,16 +1412,17 @@ The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps
             :: |targetDocument|'s [=Document/origin=]
 
             : [=Tool/annotations=]
-            :: null if |tool definition|'s [=tool definition/annotations=] is null. Otherwise, the
-               result of [=converted to a JavaScript value|converting to a JavaScript value=], in
-               |realm|, a {{ToolAnnotations}} dictionary whose {{ToolAnnotations/readOnlyHint}} is
-               |tool definition|'s [=tool definition/annotations=]'s [=annotations/read-only hint=],
-               {{ToolAnnotations/untrustedContentHint}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/untrusted content hint=],
-               {{ToolAnnotations/consequentialHint}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/consequential hint=], and
-               {{ToolAnnotations/debugging}} is |tool definition|'s [=tool
-               definition/annotations=]'s [=annotations/debugging=].
+            :: null if |properties| is null, or if |properties|'s [=natural language
+               properties/annotations=] is null. Otherwise, the result of [=converted to a
+               JavaScript value|converting to a JavaScript value=], in |realm|, a
+               {{ToolAnnotations}} dictionary whose {{ToolAnnotations/readOnlyHint}} is
+               |properties|'s [=natural language properties/annotations=]'s [=annotations/read-only
+               hint=], {{ToolAnnotations/untrustedContentHint}} is |properties|'s [=natural
+               language properties/annotations=]'s [=annotations/untrusted content hint=],
+               {{ToolAnnotations/consequentialHint}} is |properties|'s [=natural language
+               properties/annotations=]'s [=annotations/consequential hint=], and
+               {{ToolAnnotations/debugging}} is |properties|'s [=natural language
+               properties/annotations=]'s [=annotations/debugging=].
 
          1. [=list/Append=] |newTool| to |tools|.
 
@@ -1746,17 +1769,20 @@ The <dfn attribute for=Tool>annotations</dfn> getter steps are to return [=this=
 
   : <code><var ignore>tool</var>.{{Tool/description}}</code>
   :: A natural language description of the tool's functionality. It is the same value provided at
-     tool registration, via {{NaturalLanguageProperties/description}}.
+     tool registration, via {{NaturalLanguageProperties/description}}, or the empty string if the
+     tool was registered without {{ToolManagerTool/naturalLanguageProperties}}.
 
   : <code><var ignore>tool</var>.{{Tool/inputSchema}}</code>
   :: A JSON Schema object describing the expected input parameters for the tool
-     [[!JSON-SCHEMA]]. It is a deep copy of the schema provided at tool registration, via
-     {{NaturalLanguageProperties/inputSchema}}.
+     [[!JSON-SCHEMA]], or null if the tool was registered without
+     {{ToolManagerTool/naturalLanguageProperties}}. It is a deep copy of the schema provided at tool
+     registration, via {{NaturalLanguageProperties/inputSchema}}.
 
   : <code><var ignore>tool</var>.{{Tool/outputSchema}}</code>
-  :: A JSON Schema object describing the expected output structure for the tool [[!JSON-SCHEMA]].
-     Tool output is expected to conform to the provided schema, and [=agents=] may reject outputs
-     that do not validate. It is a deep copy of the schema provided at tool registration, via
+  :: A JSON Schema object describing the expected output structure for the tool [[!JSON-SCHEMA]],
+     or null if the tool was registered without {{ToolManagerTool/naturalLanguageProperties}}. Tool
+     output is expected to conform to the provided schema, and [=agents=] may reject outputs that do
+     not validate. It is a deep copy of the schema provided at tool registration, via
      {{NaturalLanguageProperties/outputSchema}}.
 
   : <code><var ignore>tool</var>.{{Tool/source}}</code>
@@ -1950,9 +1976,10 @@ steps:
 
    1. Let |id| be |document|'s [=Document/unique ID=].
 
-   1. Let |tools| be |document|'s [=Document/associated ToolManager|associated
-      <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool manager/tool
-      map=]'s [=map/values=], which are [=tool definitions=].
+   1. Let |tools| be the [=list=] of [=tool definitions=] in |document|'s [=Document/associated
+      ToolManager|associated <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool
+      manager/tool map=]'s [=map/values=] whose [=tool definition/natural language properties=] is
+      non-null.
 
       Note: Although these steps run on the [=AI agent queue=] [=in parallel=] with each
       {{Document}}'s [=relevant agent=]'s [=agent/event loop=], implementations synchronize
