@@ -42,9 +42,9 @@ propose:
 ```
 
 The `toolname` attribute is analogous to the imperative API's
-[`ModelContextTool#name`](https://webmachinelearning.github.io/webmcp/#dom-modelcontexttool-name),
+[`ToolManagerTool#name`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagertool-name),
 while `tooldescription` is analogous to
-[`ModelContextTool#description`](https://webmachinelearning.github.io/webmcp/#dom-modelcontexttool-description).
+[`NaturalLanguageProperties#description`](https://webmachinelearning.github.io/webmcp/#dom-naturallanguageproperties-description).
 
 The `toolautosubmit` [boolean attribute](https://html.spec.whatwg.org/C#boolean-attribute), lets the
 agent submit the form on the user's behalf after filling it out, without requiring the user to check
@@ -69,16 +69,19 @@ of each "property" in the input schema generated for a declarative tool.
 With this, the following imperative structure:
 
 ```js
-await document.modelContext.registerTool({
+await window.toolManager.registerTool({
   name: "search-cars",
-  description: "Perform a car make/model search",
-  inputSchema: {
-    type: "object",
-    properties: {
-      make: { type: "string", description: "The vehicle's make (e.g., BMW, Ford)" },
-      model: { type: "string", description: "The vehicle's model (e.g., 330i, F-150)" },
+  naturalLanguageProperties: {
+    description: "Perform a car make/model search",
+    inputSchema: {
+      type: "object",
+      properties: {
+        make: { type: "string", description: "The vehicle's make (e.g., BMW, Ford)" },
+        model: { type: "string", description: "The vehicle's model (e.g., 330i, F-150)" },
+      },
+      required: ["make", "model"]
     },
-    required: ["make", "model"]
+    outputSchema: { /* ... */ }
   },
   execute({make, model}, options) { ... }
 });
