@@ -360,7 +360,7 @@ To <dfn>cancel a pending tool execution</dfn> given a [=traversable navigable=] 
    Note: See <a href=#pending-execution-removal-race>this note</a> to learn how a tool's natural
    resolution/rejection can race with the caller's cancellation. This might result in the pending
    execution entry for |uuid| being removed before we get here. In that case, the
-   {{ModelContext/executeTool()}} promise will still be rejected with the abort
+   {{Tool/execute()}} promise will still be rejected with the abort
    [=AbortSignal/abort reason=], and will never observe the tool's natural resolution/rejection.
 
 1. Let |execution| be |traversable|'s [=traversable navigable/pending tool executions map=][|uuid|].
@@ -546,7 +546,7 @@ internal value=] |uuid|, are as follows. The |completionSteps| algorithm takes a
 
    <div class=note>
     <p>This protects against a race between tool unregistration and execution: the tool might have
-    been unregistered after {{ModelContext/executeTool()}} checked for its existence [=in
+    been unregistered after {{Tool/execute()}} checked for its existence [=in
     parallel=], but before these steps run.</p>
 
     <p>Because tools are looked up by |toolId| rather than by name, this also protects against the
@@ -580,7 +580,7 @@ internal value=] |uuid|, are as follows. The |completionSteps| algorithm takes a
      //
      // `oldTool` refers to the old tool, so this rejects with a "NotFoundError"
      // DOMException rather than executing the new tool.
-     document.modelContext.executeTool(oldTool, {a: 10});
+     oldTool.execute({a: 10});
      </xmp>
     </div>
    </div>
@@ -606,7 +606,7 @@ internal value=] |uuid|, run these steps:
 1. [=Assert=]: this did not throw an exception, and |inputObject| [=Object type|is an Object=].
 
    Note: |inputArguments| was produced by [=serialize a JavaScript object to a JSON object
-   string=] in {{ModelContext/executeTool()}}, which guarantees both.
+   string=] in {{Tool/execute()}}, which guarantees both.
 
 1. Let |controller| be a [=new=] {{AbortController}} created in |targetDocument|'s [=relevant
    realm=].
@@ -694,7 +694,7 @@ a [=unique internal value=] |tool id|, run these steps:
    Note: Unregistering a tool does not cancel an execution that has already reached the [=invoke the
    execute callback=] steps, even when the {{ToolExecuteCallback}} itself performs the
    unregistration. The registration-time {{ToolManagerRegisterToolOptions/signal}} only controls
-   tool availability, while the execution-time {{ModelContextExecuteToolOptions/signal}} controls
+   tool availability, while the execution-time {{ToolExecuteOptions/signal}} controls
    the lifetime of a specific invocation.
 
 1. Let |targetDocument| be |toolManager|'s [=ToolManager/associated Document|associated
@@ -829,7 +829,7 @@ Note: {{Window/toolManager}} is not `[SameObject]`, because a {{Window}} object 
 
 The {{ToolManager}} interface lets a {{Document}} register tools, handle their execution, and
 control when they are ready. It is obtained from {{Window/toolManager}}. Tools registered with it
-are discovered by {{ModelContext/getTools()}}, and executed with {{ModelContext/executeTool()}}.
+are discovered by {{ModelContext/getTools()}}, and executed with {{Tool/execute()}}.
 
 <xmp class="idl">
 [Exposed=Window, SecureContext]
@@ -1239,14 +1239,13 @@ dictionary ToolManagerRegisterToolOptions {
 
 <h3 id="model-context-container">ModelContext Interface</h3>
 
-The {{ModelContext}} interface provides methods for web applications to discover and execute tools
-registered with {{ToolManager}}.
+The {{ModelContext}} interface provides methods for web applications to discover tools registered
+with {{ToolManager}}, as {{Tool}} objects that are executed with {{Tool/execute()}}.
 
 <xmp class="idl">
 [Exposed=Window, SecureContext]
 interface ModelContext : EventTarget {
   Promise<sequence<Tool>> getTools(optional ModelContextGetToolOptions options = {});
-  Promise<DOMString> executeTool(Tool tool, optional object inputObject, optional ModelContextExecuteToolOptions options = {});
 
   attribute EventHandler ontoolchange;
 };
@@ -1265,20 +1264,6 @@ is.
     agents written in JavaScript, and possibly living in <{iframe}>s. The [=user agent=]'s [=browser
     agent=] uses a different internal mechanism to retrieve the tools exposed to it.</p>
   </dd>
-
-  <dt><code><var ignore>document</var>.{{Document/modelContext}}.{{ModelContext/executeTool(tool, inputObject, options)}}</code></dt>
-  <dd>
-    <p>Executes a tool on the document it was registered on. Returns a promise that resolves to the
-    stringified result of the tool's execution.</p>
-
-    <p><var ignore>tool</var> is a {{Tool}}, retrieved by {{ModelContext/getTools()}}. It
-    identifies the exact tool registration that {{ModelContext/getTools()}} returned, so if that
-    tool has since been unregistered, execution fails, even if a different tool has since been
-    registered under the same name. Callers pass a JavaScript object in as the
-    {{ModelContext/executeTool(tool)/inputObject}} argument for the tool; it's expected to match the
-    schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
-    receives an empty object.</p>
-  </dd>
 </dl>
 
 <div class=example id=executing-a-discovered-tool>
@@ -1289,7 +1274,7 @@ is.
   const tool = tools.find(t => t.name === 'example_tool');
 
   if (tool) {
-    const result = await document.modelContext.executeTool(tool, {message: "hello"});
+    const result = await tool.execute({message: "hello"});
   }
   ```
 </div>
@@ -1441,175 +1426,6 @@ The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps
 
 </div>
 
-<div algorithm>
-The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</var>,
-<var>options</var>)</dfn> method steps are:
-
-1. Let |callerDocument| be [=this=]'s [=ModelContext/associated Document|associated
-   <code>Document</code>=].
-
-1. If |callerDocument| is not [=Document/fully active=], then return [=a promise rejected with=]
-   an "{{InvalidStateError}}" {{DOMException}}.
-
-1. If |callerDocument| is not [=allowed to use=] the "{{tools}}" feature, then return [=a promise
-   rejected with=] a "{{NotAllowedError}}" {{DOMException}}.
-
-1. Let |expectedTargetOrigin| be |tool|'s [=Tool/origin=].
-
-1. If |expectedTargetOrigin| is an [=opaque origin=], then return [=a promise rejected with=] a
-   "{{NotSupportedError}}" {{DOMException}}.
-
-   Issue(#349): Allow the execution of tools registered by documents with an [=opaque origin=].
-
-1. If |inputObject| was not given, then set |inputObject| to
-   [$OrdinaryObjectCreate$]({{%Object.prototype%}}).
-
-1. [=Assert=]: |inputObject| [=is an Object=].
-
-1. Let |inputArguments| be the result of [=serializing a JavaScript object to a JSON object
-   string=] given |inputObject|. If this threw an exception, then return [=a promise rejected
-   with=] that exception.
-
-1. Let |promise| be [=a new promise=] created in [=this=]'s [=relevant realm=].
-
-1. Let |targetWindow| be |tool|'s [=Tool/source=].
-
-1. If |targetWindow| has been garbage collected, or |targetWindow|'s [=associated
-   Document|associated <code>Document</code>=] is not [=Document/fully active=], then return [=a
-   promise rejected with=] an "{{InvalidStateError}}" {{DOMException}}.
-
-1. Let |targetDocument| be |targetWindow|'s [=associated Document|associated
-   <code>Document</code>=].
-
-1. Let |uuid| be a new [=unique internal value=].
-
-1. If |options|'s {{ModelContextExecuteToolOptions/signal}} [=map/exists=], then:
-
-   1. Let |signal| be |options|'s {{ModelContextExecuteToolOptions/signal}}.
-
-   1. If |signal| is [=AbortSignal/aborted=], then return [=a promise rejected with=] |signal|'s
-      [=AbortSignal/abort reason=].
-
-   1. Let |traversable| be |targetDocument|'s [=node navigable=]'s [=navigable/traversable
-      navigable=].
-
-   1. [=AbortSignal/add|Add the following abort steps=] to |signal|:
-
-      1. [=Reject=] |promise| with |signal|'s [=AbortSignal/abort reason=].
-
-      1. [=In parallel=], [=cancel a pending tool execution=] given |traversable| and |uuid|.
-
-1. Run the following steps [=in parallel=]:
-
-   1. If |targetDocument|'s [=node navigable=]'s [=navigable/traversable navigable=] is not
-      |callerDocument|'s [=node navigable=]'s [=navigable/traversable navigable=], then [=queue a
-      global task=] on the [=webmcp task source=] given |callerDocument|'s [=relevant global
-      object=] to [=reject=] |promise| with an "{{InvalidStateError}}" {{DOMException}}, and abort
-      these steps.
-
-      Issue(#227): Consider supporting tool execution across top-level documents in the same
-      [=browsing context group=].
-
-   1. Let |targetOrigin| be |targetDocument|'s [=Document/origin=].
-
-   1. Let |callerOrigin| be |callerDocument|'s [=Document/origin=].
-
-   1. Let |targetToolMap| be |targetDocument|'s [=Document/associated ToolManager|associated
-      <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool manager/tool map=].
-
-   1. Let |toolId| be |tool|'s [=Tool/tool id=].
-
-   1. If |targetToolMap|[|toolId|] does not [=map/exist=], then [=queue a global task=] on the
-      [=webmcp task source=] given |callerDocument|'s [=relevant global object=] to [=reject=]
-      |promise| with a "{{NotFoundError}}" {{DOMException}}, and abort these steps.
-
-   1. Let |tool definition| be |targetToolMap|[|toolId|].
-
-   1. [=Assert=]: |tool definition|'s [=tool definition/name=] is |tool|'s [=Tool/name=].
-
-   1. [=Assert=]: |targetOrigin| is [=same origin=] with |expectedTargetOrigin|.
-
-      Note: |tool definition| was registered by |targetDocument|, which is the document whose
-      [=Document/origin=] |tool|'s [=Tool/origin=] was set to.
-
-   1. If [=tool is exposed to an origin=] given |targetOrigin|, |tool definition|'s [=tool
-      definition/exposed origins=], and |callerOrigin| returns false, then [=queue a global task=]
-      on the [=webmcp task source=] given |callerDocument|'s [=relevant global object=] to
-      [=reject=] |promise| with a "{{NotFoundError}}" {{DOMException}}, and abort these steps.
-
-      Note: Callers cannot fabricate {{Tool}} objects; they only get them from
-      {{ModelContext/getTools()}}. But the tools registered in |targetDocument| can change after
-      {{ModelContext/getTools()}} resolves: for example, the tool can be unregistered, or
-      unregistered and replaced by a new tool with the same name but a different [=tool
-      definition/tool id=].
-
-      Note: Rejecting with "{{NotFoundError}}" across both checks above—when the tool identified by
-      |toolId| does not exist, and when |tool definition| is not exposed to |callerOrigin|—avoids
-      revealing to the caller which of these happened.
-
-   1. Let |completionSteps| be an algorithm that takes a [=string=]-or-null |result| and a
-      [=tool execution error=]-or-null |error|, and runs the following steps [=in parallel=]:
-
-      1. [=Assert=]: exactly one of |result| and |error| is null.
-
-      1. If |targetDocument|'s [=node navigable=]'s [=navigable/traversable navigable=]'s
-         [=traversable navigable/pending tool executions map=][|uuid|] does not [=map/exist=],
-         then return.
-
-         <div class=note id=pending-execution-removal-race>
-          <p>It is possible that a pending execution identified by |uuid| no longer exists. This can
-          happen due to a race between (a) tool cancellation when the caller document <a
-          href=#caller-destroyed-cleanup>gets destroyed</a> or when the caller aborts the
-          execution via the options signal; and (b) tool promise resolution. Both
-          of these race to invoke |completionSteps|, and the first invocation will remove the
-          pending execution by its key |uuid|; this check protects subsequent racing
-          invocations.</p>
-         </div>
-
-      1. [=map/Remove=] |targetDocument|'s [=node navigable=]'s [=navigable/traversable
-         navigable=]'s [=traversable navigable/pending tool executions map=][|uuid|].
-
-      1. If |error| is null, then [=queue a global task=] on the [=webmcp task source=] given
-         |callerDocument|'s [=relevant global object=] to [=resolve=] |promise| with |result|.
-
-      1. Otherwise, [=queue a global task=] on the [=webmcp task source=] given |callerDocument|'s
-         [=relevant global object=] to [=reject=] |promise| with a {{DOMException}} whose name is
-         |error|'s [=tool execution error/corresponding exception name=].
-
-         Note: Passing only a [=tool execution error=] (rather than any internal JavaScript
-         exception object or message thrown in |targetDocument|) prevents leaking provider
-         implementation details or stack traces across origins.
-
-   1. Let |execution| be a new [=pending tool execution=], with the following [=struct/items=]:
-
-      : [=pending tool execution/caller document=]
-      :: |callerDocument|
-
-      : [=pending tool execution/target document=]
-      :: |targetDocument|
-
-      : [=pending tool execution/tool name=]
-      :: |tool definition|'s [=tool definition/name=]
-
-      : [=pending tool execution/completion steps=]
-      :: |completionSteps|
-
-   1. Set |targetDocument|'s [=node navigable=]'s [=navigable/traversable navigable=]'s
-      [=traversable navigable/pending tool executions map=][|uuid|] to |execution|.
-
-   1. [=Queue a global task=] on the [=webmcp task source=] given |targetWindow| to run the [=tool
-      execute steps=] given |toolId|, |targetDocument|, |inputArguments|, |completionSteps|, and
-      |uuid|.
-
-      Note: Because documents only process tasks on their event loops when [=Document/fully
-      active=], if |targetDocument| is not [=Document/fully active=], this will simply queue the
-      steps to execute the tool, to run when the document finally becomes active again (i.e., when
-      it leaves the bf-cache).
-
-1. Return |promise|.
-
-</div>
-
 <h4 id="model-context-get-tool-options">ModelContextGetToolOptions Dictionary</h4>
 
 The {{ModelContextGetToolOptions}} dictionary allows web applications to filter the tools returned
@@ -1628,28 +1444,12 @@ dictionary ModelContextGetToolOptions {
      same-origin documents.
 </dl>
 
-<h4 id="model-context-execute-tool-options">ModelContextExecuteToolOptions Dictionary</h4>
-
-The {{ModelContextExecuteToolOptions}} dictionary allows web applications to pass options to
-{{ModelContext/executeTool()}}.
-
-<xmp class="idl">
-dictionary ModelContextExecuteToolOptions {
-  AbortSignal signal;
-};
-</xmp>
-
-<dl class="domintro">
-  : <code><var ignore>options</var>["{{ModelContextExecuteToolOptions/signal}}"]</code>
-  :: An {{AbortSignal}} that can be used to cancel the execution of the tool.
-</dl>
-
 <h4 id="tool-interface">Tool Interface</h4>
 
 The {{Tool}} interface represents a tool that has been registered and exposed to a document for
-execution. It is obtained by {{ModelContext/getTools()}}, and executed with
-{{ModelContext/executeTool()}}. A {{Tool}} is a snapshot of the tool at the time
-{{ModelContext/getTools()}} discovered it, and identifies that specific registration of the tool.
+execution. It is obtained by {{ModelContext/getTools()}}, and executed with {{Tool/execute()}}. A
+{{Tool}} is a snapshot of the tool at the time {{ModelContext/getTools()}} discovered it, and
+identifies that specific registration of the tool.
 
 Note: Each call to {{ModelContext/getTools()}} creates new {{Tool}} objects, even for tools that are
 still registered, so {{Tool}} objects from different calls are never `===` to each other.
@@ -1668,6 +1468,8 @@ interface Tool {
   readonly attribute WindowProxy? source;
   readonly attribute USVString origin;
   readonly attribute object? annotations;
+
+  Promise<DOMString> execute(optional object inputObject, optional ToolExecuteOptions options = {});
 };
 </xmp>
 
@@ -1678,8 +1480,8 @@ Each {{Tool}} object has the following associated members:
   :: a [=unique internal value=].
 
      Note: This is the [=tool definition/tool id=] of the [=tool definition=] that this {{Tool}}
-     represents. It is not exposed to script; {{ModelContext/executeTool()}} uses it to execute
-     exactly the tool that {{ModelContext/getTools()}} returned.
+     represents. It is not exposed to script; {{Tool/execute()}} uses it to execute exactly the
+     tool that {{ModelContext/getTools()}} returned.
 
   : <dfn>name</dfn>
   :: a [=string=].
@@ -1764,6 +1566,175 @@ The <dfn attribute for=Tool>annotations</dfn> getter steps are to return [=this=
 [=Tool/annotations=].
 </div>
 
+<div algorithm>
+The <dfn method for=Tool>execute(<var>inputObject</var>, <var>options</var>)</dfn> method steps
+are:
+
+1. Let |callerDocument| be [=this=]'s [=relevant global object=]'s [=associated Document|associated
+   <code>Document</code>=].
+
+1. If |callerDocument| is not [=Document/fully active=], then return [=a promise rejected with=]
+   an "{{InvalidStateError}}" {{DOMException}}.
+
+1. If |callerDocument| is not [=allowed to use=] the "{{tools}}" feature, then return [=a promise
+   rejected with=] a "{{NotAllowedError}}" {{DOMException}}.
+
+1. Let |expectedTargetOrigin| be [=this=]'s [=Tool/origin=].
+
+1. If |expectedTargetOrigin| is an [=opaque origin=], then return [=a promise rejected with=] a
+   "{{NotSupportedError}}" {{DOMException}}.
+
+   Issue(#349): Allow the execution of tools registered by documents with an [=opaque origin=].
+
+1. If |inputObject| was not given, then set |inputObject| to
+   [$OrdinaryObjectCreate$]({{%Object.prototype%}}).
+
+1. [=Assert=]: |inputObject| [=is an Object=].
+
+1. Let |inputArguments| be the result of [=serializing a JavaScript object to a JSON object
+   string=] given |inputObject|. If this threw an exception, then return [=a promise rejected
+   with=] that exception.
+
+1. Let |promise| be [=a new promise=] created in [=this=]'s [=relevant realm=].
+
+1. Let |targetWindow| be [=this=]'s [=Tool/source=].
+
+1. If |targetWindow| has been garbage collected, or |targetWindow|'s [=associated
+   Document|associated <code>Document</code>=] is not [=Document/fully active=], then return [=a
+   promise rejected with=] an "{{InvalidStateError}}" {{DOMException}}.
+
+1. Let |targetDocument| be |targetWindow|'s [=associated Document|associated
+   <code>Document</code>=].
+
+1. Let |uuid| be a new [=unique internal value=].
+
+1. If |options|'s {{ToolExecuteOptions/signal}} [=map/exists=], then:
+
+   1. Let |signal| be |options|'s {{ToolExecuteOptions/signal}}.
+
+   1. If |signal| is [=AbortSignal/aborted=], then return [=a promise rejected with=] |signal|'s
+      [=AbortSignal/abort reason=].
+
+   1. Let |traversable| be |targetDocument|'s [=node navigable=]'s [=navigable/traversable
+      navigable=].
+
+   1. [=AbortSignal/add|Add the following abort steps=] to |signal|:
+
+      1. [=Reject=] |promise| with |signal|'s [=AbortSignal/abort reason=].
+
+      1. [=In parallel=], [=cancel a pending tool execution=] given |traversable| and |uuid|.
+
+1. Run the following steps [=in parallel=]:
+
+   1. If |targetDocument|'s [=node navigable=]'s [=navigable/traversable navigable=] is not
+      |callerDocument|'s [=node navigable=]'s [=navigable/traversable navigable=], then [=queue a
+      global task=] on the [=webmcp task source=] given |callerDocument|'s [=relevant global
+      object=] to [=reject=] |promise| with an "{{InvalidStateError}}" {{DOMException}}, and abort
+      these steps.
+
+      Issue(#227): Consider supporting tool execution across top-level documents in the same
+      [=browsing context group=].
+
+   1. Let |targetOrigin| be |targetDocument|'s [=Document/origin=].
+
+   1. Let |callerOrigin| be |callerDocument|'s [=Document/origin=].
+
+   1. Let |targetToolMap| be |targetDocument|'s [=Document/associated ToolManager|associated
+      <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool manager/tool map=].
+
+   1. Let |toolId| be [=this=]'s [=Tool/tool id=].
+
+   1. If |targetToolMap|[|toolId|] does not [=map/exist=], then [=queue a global task=] on the
+      [=webmcp task source=] given |callerDocument|'s [=relevant global object=] to [=reject=]
+      |promise| with a "{{NotFoundError}}" {{DOMException}}, and abort these steps.
+
+   1. Let |tool definition| be |targetToolMap|[|toolId|].
+
+   1. [=Assert=]: |tool definition|'s [=tool definition/name=] is [=this=]'s [=Tool/name=].
+
+   1. [=Assert=]: |targetOrigin| is [=same origin=] with |expectedTargetOrigin|.
+
+      Note: |tool definition| was registered by |targetDocument|, which is the document whose
+      [=Document/origin=] [=this=]'s [=Tool/origin=] was set to.
+
+   1. If [=tool is exposed to an origin=] given |targetOrigin|, |tool definition|'s [=tool
+      definition/exposed origins=], and |callerOrigin| returns false, then [=queue a global task=]
+      on the [=webmcp task source=] given |callerDocument|'s [=relevant global object=] to
+      [=reject=] |promise| with a "{{NotFoundError}}" {{DOMException}}, and abort these steps.
+
+      Note: Callers cannot fabricate {{Tool}} objects; they only get them from
+      {{ModelContext/getTools()}}. But the tools registered in |targetDocument| can change after
+      {{ModelContext/getTools()}} resolves: for example, the tool can be unregistered, or
+      unregistered and replaced by a new tool with the same name but a different [=tool
+      definition/tool id=].
+
+      Note: Rejecting with "{{NotFoundError}}" across both checks above—when the tool identified by
+      |toolId| does not exist, and when |tool definition| is not exposed to |callerOrigin|—avoids
+      revealing to the caller which of these happened.
+
+   1. Let |completionSteps| be an algorithm that takes a [=string=]-or-null |result| and a
+      [=tool execution error=]-or-null |error|, and runs the following steps [=in parallel=]:
+
+      1. [=Assert=]: exactly one of |result| and |error| is null.
+
+      1. If |targetDocument|'s [=node navigable=]'s [=navigable/traversable navigable=]'s
+         [=traversable navigable/pending tool executions map=][|uuid|] does not [=map/exist=],
+         then return.
+
+         <div class=note id=pending-execution-removal-race>
+          <p>It is possible that a pending execution identified by |uuid| no longer exists. This can
+          happen due to a race between (a) tool cancellation when the caller document <a
+          href=#caller-destroyed-cleanup>gets destroyed</a> or when the caller aborts the
+          execution via the options signal; and (b) tool promise resolution. Both
+          of these race to invoke |completionSteps|, and the first invocation will remove the
+          pending execution by its key |uuid|; this check protects subsequent racing
+          invocations.</p>
+         </div>
+
+      1. [=map/Remove=] |targetDocument|'s [=node navigable=]'s [=navigable/traversable
+         navigable=]'s [=traversable navigable/pending tool executions map=][|uuid|].
+
+      1. If |error| is null, then [=queue a global task=] on the [=webmcp task source=] given
+         |callerDocument|'s [=relevant global object=] to [=resolve=] |promise| with |result|.
+
+      1. Otherwise, [=queue a global task=] on the [=webmcp task source=] given |callerDocument|'s
+         [=relevant global object=] to [=reject=] |promise| with a {{DOMException}} whose name is
+         |error|'s [=tool execution error/corresponding exception name=].
+
+         Note: Passing only a [=tool execution error=] (rather than any internal JavaScript
+         exception object or message thrown in |targetDocument|) prevents leaking provider
+         implementation details or stack traces across origins.
+
+   1. Let |execution| be a new [=pending tool execution=], with the following [=struct/items=]:
+
+      : [=pending tool execution/caller document=]
+      :: |callerDocument|
+
+      : [=pending tool execution/target document=]
+      :: |targetDocument|
+
+      : [=pending tool execution/tool name=]
+      :: |tool definition|'s [=tool definition/name=]
+
+      : [=pending tool execution/completion steps=]
+      :: |completionSteps|
+
+   1. Set |targetDocument|'s [=node navigable=]'s [=navigable/traversable navigable=]'s
+      [=traversable navigable/pending tool executions map=][|uuid|] to |execution|.
+
+   1. [=Queue a global task=] on the [=webmcp task source=] given |targetWindow| to run the [=tool
+      execute steps=] given |toolId|, |targetDocument|, |inputArguments|, |completionSteps|, and
+      |uuid|.
+
+      Note: Because documents only process tasks on their event loops when [=Document/fully
+      active=], if |targetDocument| is not [=Document/fully active=], this will simply queue the
+      steps to execute the tool, to run when the document finally becomes active again (i.e., when
+      it leaves the bf-cache).
+
+1. Return |promise|.
+
+</div>
+
 <dl class="domintro">
   : <code><var ignore>tool</var>.{{Tool/name}}</code>
   :: A unique identifier for the tool. It is the same value provided at tool registration, via
@@ -1806,6 +1777,34 @@ The <dfn attribute for=Tool>annotations</dfn> getter steps are to return [=this=
   : <code><var ignore>tool</var>.{{Tool/annotations}}</code>
   :: Annotations providing metadata about the tool, matching
      {{NaturalLanguageProperties/annotations}}, or null if the tool was registered without any.
+
+  : <code><var ignore>tool</var>.{{Tool/execute(inputObject, options)}}</code>
+  :: Executes the tool on the document it was registered on, on behalf of the document that
+     obtained this {{Tool}}. Returns a promise that resolves to the stringified result of the
+     tool's execution.
+
+     This {{Tool}} identifies the exact tool registration that {{ModelContext/getTools()}} returned,
+     so if that tool has since been unregistered, execution fails, even if a different tool has
+     since been registered under the same name. Callers pass a JavaScript object in as the
+     {{Tool/execute(inputObject, options)/inputObject}} argument for the tool; it's expected to match
+     the schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
+     receives an empty object.
+</dl>
+
+<h4 id="tool-execute-options">ToolExecuteOptions Dictionary</h4>
+
+The {{ToolExecuteOptions}} dictionary allows web applications to pass options to
+{{Tool/execute()}}.
+
+<xmp class="idl">
+dictionary ToolExecuteOptions {
+  AbortSignal signal;
+};
+</xmp>
+
+<dl class="domintro">
+  : <code><var ignore>options</var>["{{ToolExecuteOptions/signal}}"]</code>
+  :: An {{AbortSignal}} that can be used to cancel the execution of the tool.
 </dl>
 
 
@@ -2428,7 +2427,7 @@ another without explicit consent.
 In WebMCP, a registered tool's {{ToolManagerTool/execute}} callback always runs within the
 registering {{Document}}'s execution context, with full access to that [=origin=]'s DOM, storage,
 and ambient credentials. Consequently, allowing a cross-origin {{Document}} in the frame tree to
-discover a tool ({{ModelContext/getTools()}}), invoke it ({{ModelContext/executeTool()}}), and
+discover a tool ({{ModelContext/getTools()}}), invoke it ({{Tool/execute()}}), and
 receive its serialized return value crosses a privilege boundary. Without strict enforcement, a
 malicious frame (either a main frame or an embedded frame) could silently invoke privileged
 operations or extract sensitive state from another [=origin=].
@@ -2445,7 +2444,7 @@ gates are satisfied:
   <li>
     <strong>Embedder Delegation via Permissions Policy (<code>allow="tools"</code>)</strong>: Access
     to all WebMCP APIs ({{ToolManager/registerTool()}}, {{ModelContext/getTools()}}, and
-    {{ModelContext/executeTool()}}) is gated behind the "{{tools}}" [=policy-controlled feature=],
+    {{Tool/execute()}}) is gated behind the "{{tools}}" [=policy-controlled feature=],
     whose [=policy-controlled feature/default allowlist=] is <code>[=default
     allowlist/'self'=]</code>. Consequently, a cross-origin <{iframe}> cannot register or expose
     tools—nor will an ancestor's {{ModelContext/getTools()}} traversal inspect that subframe—unless
@@ -2458,7 +2457,7 @@ gates are satisfied:
     the permitted caller [=origins=] in {{ToolManagerRegisterToolOptions/exposedTo}}. Each listed
     [=origin=] must be a valid, [$is origin potentially trustworthy?|potentially trustworthy$]
     [=origin=]. During both discovery ({{ModelContext/getTools()}}) and invocation
-    ({{ModelContext/executeTool()}}), the [=user agent=] evaluates the [=tool is exposed to an
+    ({{Tool/execute()}}), the [=user agent=] evaluates the [=tool is exposed to an
     origin=] algorithm, ensuring that only callers whose [=Document/origin=] is [=same origin=] with
     the tool owner or explicitly listed in {{ToolManagerRegisterToolOptions/exposedTo}} can access
     the tool.
