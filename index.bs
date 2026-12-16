@@ -851,11 +851,15 @@ Each {{ToolManager}} object has an <dfn for=ToolManager>associated {{Document}}<
 <dl class="domintro">
   <dt><code>window.{{Window/toolManager}}.{{ToolManager/registerTool(tool, options)}}</code></dt>
   <dd>
-    <p>Registers a tool that [=agents=] can invoke. Returns a rejected promise if a tool with the
-    same name is already registered, if the given {{ToolManagerTool/name}} or
-    {{NaturalLanguageProperties/description}} are empty strings, or if the
-    {{NaturalLanguageProperties/inputSchema}} or {{NaturalLanguageProperties/outputSchema}} is
-    invalid.</p>
+    <p>Registers a tool that other documents can discover and invoke. If
+    {{ToolManagerTool/naturalLanguageProperties}} is given, the tool is also exposed to the
+    [=browser agent=].</p>
+
+    <p>Returns a rejected promise if a tool with the same name is already registered, or if the
+    given {{ToolManagerTool/name}} is invalid. If {{ToolManagerTool/naturalLanguageProperties}} is
+    given, also returns a rejected promise if its {{NaturalLanguageProperties/description}} is the
+    empty string, or if its {{NaturalLanguageProperties/inputSchema}} or
+    {{NaturalLanguageProperties/outputSchema}} is invalid.</p>
   </dd>
 
   <dt><code>window.{{Window/toolManager}}.{{ToolManager/waitForToolsUntil(promise)}}</code></dt>
@@ -1387,6 +1391,8 @@ The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps
             :: the empty string if |properties| is null; otherwise |properties|'s [=natural
                language properties/description=].
 
+               Issue(#224): Consider not defaulting to the empty string.
+
             : [=Tool/input schema=]
             :: null if |properties| is null; otherwise the result of [=parse a JSON string to a
                JavaScript value=], in |realm|, given |properties|'s [=natural language
@@ -1765,7 +1771,8 @@ The <dfn attribute for=Tool>annotations</dfn> getter steps are to return [=this=
 
   : <code><var ignore>tool</var>.{{Tool/title}}</code>
   :: A human-readable label for the tool. It is the same value provided at tool registration, via
-     {{NaturalLanguageProperties/title}}.
+     {{NaturalLanguageProperties/title}}, or the empty string if the tool was registered without
+     {{ToolManagerTool/naturalLanguageProperties}} or without a {{NaturalLanguageProperties/title}}.
 
   : <code><var ignore>tool</var>.{{Tool/description}}</code>
   :: A natural language description of the tool's functionality. It is the same value provided at
@@ -1894,12 +1901,12 @@ A website's functionality is exposed to [=agents=] as tools that live in a [=Doc
 loop=], that get registered with the APIs in this specification.
 
 The [=user agent=]'s [=browser agent=] runs [=in parallel=] to any [=event loops=] associated
-with a {{ModelContext}} [=relevant global object=]. Steps running on the [=browser agent=] get
+with a {{Document}}'s [=relevant global object=]. Steps running on the [=browser agent=] get
 queued on its <dfn>AI agent queue</dfn>, which is the result of [=starting a new parallel queue=].
 
 Conversely, steps queued *from* the [=browser agent=] onto the [=event loop=] of a given
-{{ModelContext}} object (i.e., the "main thread" where JavaScript runs) are queued on its [=relevant
-global object=]'s <dfn noexport>webmcp task source</dfn>.
+{{Document}} (i.e., the "main thread" where JavaScript runs) are queued on its [=relevant global
+object=]'s <dfn noexport>webmcp task source</dfn>.
 
 <h3 id="observations">Page observations</h3>
 
