@@ -285,7 +285,7 @@ WebMCP introduces an imperative API on the web platform. Pages register tools wi
 
 ### Imperative Tool Registration: `window.toolManager`
 
-A Model Context Provider registers tools by calling the `window.toolManager.registerTool()` method. The tool's `naturalLanguageProperties` describe it to agents; only tools with `naturalLanguageProperties` are exposed to the browser's agent.
+A page registers tools by calling the `window.toolManager.registerTool()` method. The tool's `naturalLanguageProperties` describe it to agents; only tools with `naturalLanguageProperties` are exposed to the browser's agent.
 
 ```js
 const controller = new AbortController();

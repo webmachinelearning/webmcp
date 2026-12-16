@@ -177,7 +177,7 @@ interface SubmitEvent : Event {
 
 **`toolactivated` and `toolcancel` events**
 
-We introduce these events that get fired at the `ModelContext` object when a WebMCP tool is run, and when
+We introduce these events that get fired at the `ToolManager` object when a WebMCP tool is run, and when
 its invocation is canceled.
 
 The `toolactivated` event gives the developer a hook to perform any actions, such as bringing the
@@ -198,7 +198,7 @@ Some open questions:
 > that](https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/core/script_tools/model_context.cc;l=265-274;drc=2af6413cf36d701fdaffb09188f2ab2a5be37f4f).
 
 > [!WARNING]
-> For declarative, should they be fired at `ModelContext` or at the `<form>` that registered the tool in
+> For declarative, should they be fired at `ToolManager` or at the `<form>` that registered the tool in
 > the first place, and bubble up to the document that way? See
 > https://github.com/webmachinelearning/webmcp/issues/126.
 
