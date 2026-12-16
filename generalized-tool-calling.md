@@ -7,7 +7,7 @@ This explainer contains design updates to the WebMCP spec, prompted by Mozilla's
 1. Generic Function Calling (Web to Web): The base infrastructure in WebMCP is function calling/RPC. This is currently polyfilled by authors over postMessage with libraries like [comlink](https://github.com/googlechromelabs/comlink).  
 2. Tools for models/agents (Web to model): Defining APIs which AI models can understand and invoke.
 
-The `modelContext` APIs are split into 3 parts: Managing tool registration and execution, Tool Discovery and Tool Execution. The APIs below are not guarded by any permission policy, the only constraint is that the Documents could correspond to any browsing context within the same browsing context group and the consumer has a window reference to the tool provider. [exposedTo](https://webmachinelearning.github.io/webmcp/#dom-modelcontextregistertooloptions-exposedto) remains the same as the current spec and controls which origins can see the registered tools.
+The `modelContext` APIs are split into 3 parts: Managing tool registration and execution, Tool Discovery and Tool Execution. The APIs below are not guarded by any permission policy, the only constraint is that the Documents could correspond to any browsing context within the same browsing context group and the consumer has a window reference to the tool provider. [exposedTo](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) remains the same as the current spec and controls which origins can see the registered tools.
 
 **These APIs support all [serializable objects](https://html.spec.whatwg.org/C#serializable-objects).**
 

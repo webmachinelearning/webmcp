@@ -42,9 +42,9 @@ propose:
 ```
 
 The `toolname` attribute is analogous to the imperative API's
-[`ModelContextTool#name`](https://webmachinelearning.github.io/webmcp/#dom-modelcontexttool-name),
+[`ToolManagerTool#name`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagertool-name),
 while `tooldescription` is analogous to
-[`ModelContextTool#description`](https://webmachinelearning.github.io/webmcp/#dom-modelcontexttool-description).
+[`NaturalLanguageProperties#description`](https://webmachinelearning.github.io/webmcp/#dom-naturallanguageproperties-description).
 
 The `toolautosubmit` [boolean attribute](https://html.spec.whatwg.org/C#boolean-attribute), lets the
 agent submit the form on the user's behalf after filling it out, without requiring the user to check
@@ -69,16 +69,19 @@ of each "property" in the input schema generated for a declarative tool.
 With this, the following imperative structure:
 
 ```js
-await document.modelContext.registerTool({
+await window.toolManager.registerTool({
   name: "search-cars",
-  description: "Perform a car make/model search",
-  inputSchema: {
-    type: "object",
-    properties: {
-      make: { type: "string", description: "The vehicle's make (e.g., BMW, Ford)" },
-      model: { type: "string", description: "The vehicle's model (e.g., 330i, F-150)" },
+  naturalLanguageProperties: {
+    description: "Perform a car make/model search",
+    inputSchema: {
+      type: "object",
+      properties: {
+        make: { type: "string", description: "The vehicle's make (e.g., BMW, Ford)" },
+        model: { type: "string", description: "The vehicle's model (e.g., 330i, F-150)" },
+      },
+      required: ["make", "model"]
     },
-    required: ["make", "model"]
+    outputSchema: { /* ... */ }
   },
   execute({make, model}, options) { ... }
 });
@@ -174,7 +177,7 @@ interface SubmitEvent : Event {
 
 **`toolactivated` and `toolcancel` events**
 
-We introduce these events that get fired at the `ModelContext` object when a WebMCP tool is run, and when
+We introduce these events that get fired at the `ToolManager` object when a WebMCP tool is run, and when
 its invocation is canceled.
 
 The `toolactivated` event gives the developer a hook to perform any actions, such as bringing the
@@ -195,7 +198,7 @@ Some open questions:
 > that](https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/core/script_tools/model_context.cc;l=265-274;drc=2af6413cf36d701fdaffb09188f2ab2a5be37f4f).
 
 > [!WARNING]
-> For declarative, should they be fired at `ModelContext` or at the `<form>` that registered the tool in
+> For declarative, should they be fired at `ToolManager` or at the `<form>` that registered the tool in
 > the first place, and bubble up to the document that way? See
 > https://github.com/webmachinelearning/webmcp/issues/126.
 

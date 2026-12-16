@@ -120,7 +120,7 @@ document before calling `resumeTool()`.
 
 ```js
 [Exposed=Window, SecureContext]
-partial interface ModelContext {
+partial interface ToolManager {
   Promise<undefined> resumeTool(DOMString token, ToolExecuteCallback callback);
 };
 ```
@@ -172,7 +172,7 @@ The caller may cancel the tool call after a token was requested (via
 
 * If the token was redeemed and the callback is executing, then the `signal`
   passed to the callback is aborted, and a `toolcancel` event is fired at
-  `document.modelContext` in the redeeming document.
+  `window.toolManager` in the redeeming document.
 
 ## Agent Behaviors
 
@@ -195,15 +195,18 @@ completes.  The tool call fails if:
 
 ```js
 // /shipping.html
-document.modelContext.registerTool({
+window.toolManager.registerTool({
   name: "checkout",
-  description: "Checks out the items in the cart.",
-  inputSchema: {
-    type: "object",
-    properties: {
-      shipping_address: { type: "string" },
-      billing_address: { type: "string" }
-    }, required: ["shipping_address", "billing_address"]
+  naturalLanguageProperties: {
+    description: "Checks out the items in the cart.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        shipping_address: { type: "string" },
+        billing_address: { type: "string" }
+      }, required: ["shipping_address", "billing_address"]
+    },
+    outputSchema: { /* ... */ }
   },
   execute: async (input, options) => {
     // We'll need to continue on the next page for billing info.
@@ -219,7 +222,7 @@ document.modelContext.registerTool({
 ```js
 // /billing.html
 // Request resumption of the checkout tool.
-document.modelContext.resumeTool(
+window.toolManager.resumeTool(
   new URLSearchParams(window.location.search).get('token'),
   async (input, options) => {
     // Handle billing_address (submit to server, etc.)

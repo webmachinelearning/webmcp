@@ -39,7 +39,7 @@ Refer to Chrome implementation status for platform support.
 
 # Meta Ray-Ban Display
 
-WebMCP for [Web Apps](https://wearables.developer.meta.com/docs/develop/webapps/agent-tools) is coming soon, letting Meta AI on the glasses call tools registered with `document.modelContext.registerTool()`.
+WebMCP for [Web Apps](https://wearables.developer.meta.com/docs/develop/webapps/agent-tools) is coming soon, letting Meta AI on the glasses call tools that web apps register with the WebMCP API.
 
 It is off by default and enabled per device, either in Developer Mode or for wearers in the rollout.
 

@@ -119,15 +119,18 @@ Jen wants to create a yard sale flyer on `https://easely.example`. She wants to 
 - **Jen**: "Show me templates that are spring themed and that prominently feature the date and time. They should be on a white background so I don't have to print in color."
 - The website has already registered the following tools:
   ```js
-  await document.modelContext.registerTool({
+  await window.toolManager.registerTool({
     name: "filter-templates",
-    description: "Filters the list of templates based on a natural language visual description.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        description: { type: "string", description: "A visual description of templates to show." }
+    naturalLanguageProperties: {
+      description: "Filters the list of templates based on a natural language visual description.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          description: { type: "string", description: "A visual description of templates to show." }
+        },
+        required: ["description"]
       },
-      required: ["description"]
+      outputSchema: { /* ... */ }
     },
     execute({ description }) {
       filterTemplatesInUI(description);
@@ -143,16 +146,19 @@ Jen wants to create a yard sale flyer on `https://easely.example`. She wants to 
 - **Agent**: "Done! I've created three variations of your design, each with a unique call to action."
 - **Jen is ready to finalize the flyers**. Normally, she would export a PDF and find a local print shop. However, the page has also registered an `order-prints` tool:
   ```js
-  await document.modelContext.registerTool({
+  await window.toolManager.registerTool({
     name: "order-prints",
-    description: "Orders the current design for printing and shipping to the user.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        copies: { type: "number", description: "Number of copies between 1 and 1000." },
-        pageSize: { type: "string", enum: ["Letter", "Legal", "A4"], default: "Letter" }
+    naturalLanguageProperties: {
+      description: "Orders the current design for printing and shipping to the user.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          copies: { type: "number", description: "Number of copies between 1 and 1000." },
+          pageSize: { type: "string", enum: ["Letter", "Legal", "A4"], default: "Letter" }
+        },
+        required: ["copies"]
       },
-      required: ["copies"]
+      outputSchema: { /* ... */ }
     },
     execute({ copies, pageSize }) {
       initiatePrintCheckout(copies, pageSize);
@@ -167,26 +173,29 @@ Maya is shopping for dresses on `http://wildebloom.example/shop`.
 - **Maya**: "Show me only dresses available in my size, and also show only the ones that would be appropriate for a cocktail-attire wedding."
 - The page has already registered tools to search and display products:
   ```js
-  await document.modelContext.registerTool({
+  await window.toolManager.registerTool({
     name: "get-dresses",
-    description: "Returns an array of product listings containing id, description, price, and photo.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        size: { type: "number", description: "Optional EU dress size to filter by." },
-        color: { type: "string", description: "Optional color to filter by." }
-      }
+    naturalLanguageProperties: {
+      description: "Returns an array of product listings containing id, description, price, and photo.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          size: { type: "number", description: "Optional EU dress size to filter by." },
+          color: { type: "string", description: "Optional color to filter by." }
+        }
+      },
+      outputSchema: { /* ... */ }
     },
     async execute({ size, color }) {
       const response = await fetchDresses(size, color);
       return response.json();
     }
   });
-  await document.modelContext.registerTool({
+  await window.toolManager.registerTool({
     name: "show-dresses",
     ...
   });
-  await document.modelContext.registerTool({
+  await window.toolManager.registerTool({
     name: "filter-products",
     ...
   });
@@ -227,23 +236,30 @@ John is a software developer performing a code review in [Gerrit](https://www.ge
 - **John**: "Why are the Mac and Android trybots failing?"
 - The page has already registered the following tools:
   ```js
-  await document.modelContext.registerTool({
+  await window.toolManager.registerTool({
     name: "get-trybot-statuses",
-    description: "Returns the current status of all trybot runs for the active patch.",
+    naturalLanguageProperties: {
+      description: "Returns the current status of all trybot runs for the active patch.",
+      inputSchema: { type: "object" },
+      outputSchema: { /* ... */ }
+    },
     execute() {
       return activePatch.getStatuses();
     }
   });
 
-  await document.modelContext.registerTool({
+  await window.toolManager.registerTool({
     name: "get-trybot-failure-snippet",
-    description: "If a bot failed, returns the tail log snippet describing the error.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        botName: { type: "string", description: "The bot name to query." }
+    naturalLanguageProperties: {
+      description: "If a bot failed, returns the tail log snippet describing the error.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          botName: { type: "string", description: "The bot name to query." }
+        },
+        required: ["botName"]
       },
-      required: ["botName"]
+      outputSchema: { /* ... */ }
     },
     execute({ botName }) {
       return activePatch.getFailureSnippet(botName);
@@ -265,24 +281,27 @@ John is a software developer performing a code review in [Gerrit](https://www.ge
 
 ## Detailed Design
 
-WebMCP introduces an imperative API on the web platform under `document.modelContext`. This interface allows pages to expose client-side actions that agents can discover and invoke in a secure, browser-mediated environment.
+WebMCP introduces an imperative API on the web platform. Pages register tools with `window.toolManager`, which allows them to expose client-side actions that agents can discover and invoke in a secure, browser-mediated environment. In-page agents discover and run tools with `document.modelContext`.
 
-### Imperative Tool Registration: `document.modelContext`
+### Imperative Tool Registration: `window.toolManager`
 
-A Model Context Provider registers tools by calling the `document.modelContext.registerTool()` method. 
+A page registers tools by calling the `window.toolManager.registerTool()` method. The tool's `naturalLanguageProperties` describe it to agents; only tools with `naturalLanguageProperties` are exposed to the browser's agent.
 
 ```js
 const controller = new AbortController();
 
-await document.modelContext.registerTool({
+await window.toolManager.registerTool({
   name: "add-todo",
-  description: "Add a new item to the user's active todo list",
-  inputSchema: {
-    type: "object",
-    properties: {
-      text: { type: "string", description: "The text content of the todo item" }
+  naturalLanguageProperties: {
+    description: "Add a new item to the user's active todo list",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "The text content of the todo item" }
+      },
+      required: ["text"]
     },
-    required: ["text"]
+    outputSchema: { /* ... */ }
   },
   async execute({ text }) {
     // Reuse existing client-side application logic and update UI.
@@ -306,7 +325,7 @@ await document.modelContext.registerTool({
 Tools can be unregistered at any time by aborting the signal. For applications with many potential tools, dynamically registering and unregistering them based on the active page state is a recommended pattern to avoid overloading the agent's context window (see [Best Practices](#best-practices)).
 
 ### Lifecycle of a Tool Call
-1. **Registration**: The web page registers one or more tools using `document.modelContext.registerTool()`.
+1. **Registration**: The web page registers one or more tools using `window.toolManager.registerTool()`.
 2. **Discovery**: An agent connected to the page queries the browser to discover the active list of tools and their schemas.
 3. **Invocation**: The agent requests a tool call, sending structured arguments matching the tool's `inputSchema`.
 4. **Execution**: The browser mediates the call, invokes the tool's `execute` callback with the provided arguments, and executes client-side logic on the page.
@@ -314,7 +333,7 @@ Tools can be unregistered at any time by aborting the signal. For applications w
 
 ### Future Exploration: Declarative API
 
-WebMCP is currently focused on the imperative `document.modelContext.registerTool()` API described above, which is what the specification defines.
+WebMCP is currently focused on the imperative `window.toolManager.registerTool()` API described above, which is what the specification defines.
 
 A declarative counterpart, which would let the browser synthesize tool definitions from HTML `<form>` elements, is being explored separately. Early ideas are captured in the [Declarative API Explainer](./declarative-api-explainer.md), but it is not part of the specification at this time.
 
@@ -330,16 +349,20 @@ By default, WebMCP is enabled in top-level `Window`s and its same-origin iframes
   <iframe src="https://chat-bot-provider.example/" allow="tools"></iframe>
   ```
 
-Calls to `document.modelContext.registerTool()` will return a promise rejected with `NotAllowedError` DOMException when the permission is disabled, whether by the `allow` attribute or the `Permissions-Policy: tools=()` header.
+Calls to `window.toolManager.registerTool()` will return a promise rejected with `NotAllowedError` DOMException when the permission is disabled, whether by the `allow` attribute or the `Permissions-Policy: tools=()` header.
 
 #### Cross-origin iframe exposure: `registerTool()` and `exposedTo`
 
 By default, tools registered by a document are only exposed to itself, same-origin documents in the same tree, and built-in browser agents (see this <a href=#built-in-agent-default-exposure>discussion</a>). To support author-provided agents running in frames, developers can selectively share tools with specific secure origins via the `exposedTo` option:
 
 ```js
-await document.modelContext.registerTool({
+await window.toolManager.registerTool({
   name: "share-location",
-  description: "Returns the user's office location.",
+  naturalLanguageProperties: {
+    description: "Returns the user's office location.",
+    inputSchema: { type: "object" },
+    outputSchema: { /* ... */ }
+  },
   execute() { return { office: "Building 4" }; }
 }, { exposedTo: ["https://trusted-partner.example"] });
 ```
@@ -373,7 +396,7 @@ const crossOriginTools = await document.modelContext.getTools({
 });
 ```
 
-An agent executes a discovered `Tool` by passing it and input arguments along to `document.modelContext.executeTool()`. The browser securely mediates the execution, ensuring the [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextregistertooloptions-exposedto) and [`fromOrigins`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextgettooloptions-fromorigins) agree, and the tool runs in the tool owner's execution context. `Tool` objects can only be obtained from `getTools()`, and each one refers to the specific tool registration it was returned for: if that tool is unregistered, executing the `Tool` fails, even if a new tool is later registered under the same name.
+An agent executes a discovered `Tool` by passing it and input arguments along to `document.modelContext.executeTool()`. The browser securely mediates the execution, ensuring the [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) and [`fromOrigins`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextgettooloptions-fromorigins) agree, and the tool runs in the tool owner's execution context. `Tool` objects can only be obtained from `getTools()`, and each one refers to the specific tool registration it was returned for: if that tool is unregistered, executing the `Tool` fails, even if a new tool is later registered under the same name.
 
 ```js
 const tools = await document.modelContext.getTools();
@@ -517,7 +540,7 @@ As the WebMCP proposal continues to evolve with community and stakeholder feedba
 
 - **Cross-document tool response**: How should WebMCP handle tool responses when a tool (a form submission, for example) causes the page to navigate to another document? See [Issue #135](https://github.com/webmachinelearning/webmcp/issues/135).
 
-- **Built-in agent exposure by default**: <p id=built-in-agent-default-exposure>The [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextregistertooloptions-exposedto) array only takes origins, but we're considering introducing a new keyword like `native-agent`, letting authors control a tool's exposure to a built-in agent. The running idea is that by default in the top-level document, a missing `exposedTo` array would expose tools to the built-in agent, and in iframes, a missing `exposedTo` array would not expose tools to the built-in agent</p>
+- **Built-in agent exposure by default**: <p id=built-in-agent-default-exposure>The [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) array only takes origins, but we're considering introducing a new keyword like `native-agent`, letting authors control a tool's exposure to a built-in agent. The running idea is that by default in the top-level document, a missing `exposedTo` array would expose tools to the built-in agent, and in iframes, a missing `exposedTo` array would not expose tools to the built-in agent</p>
 
 - **Transferable/streamable tool inputs and outputs**: AI models inherently support streaming data. WebMCP should consider enabling streaming tool inputs and outputs (such as chunked generation or large data transfers) without blocking on a massive copy. See [Issue #82](https://github.com/webmachinelearning/webmcp/issues/82). See also [MCP discussion](https://github.com/modelcontextprotocol/modelcontextprotocol/discussions/263) and [MCP Apps streaming tool inputs](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx#notifications-host--view).
 
