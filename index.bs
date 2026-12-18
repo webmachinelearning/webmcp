@@ -674,8 +674,8 @@ internal value=] |uuid|, run these steps:
 1. [=Assert=]: these steps are running on |targetDocument|'s [=relevant agent=]'s [=agent/event
    loop=].
 
-1. Let |inputObject| be the result of [=parse a JSON string to a JavaScript value=] given
-   |inputArguments|.
+1. Let |inputObject| be the result of [=parse a JSON string to a JavaScript value=], in
+   |targetDocument|'s [=relevant realm=], given |inputArguments|.
 
 1. [=Assert=]: this did not throw an exception, and |inputObject| [=Object type|is an Object=].
 
@@ -717,6 +717,11 @@ internal value=] |uuid|, run these steps:
           the developer's |toolPromise| settles.
 
        1. [=map/Remove=] |localExecutions|[|uuid|].
+
+       1. If |v| is undefined, then set |v| to null.
+
+          Note: JSON can't represent undefined, so without this, a tool whose
+          {{ToolManagerTool/execute}} callback returns nothing would fail.
 
        1. Let |serializedResult| be null.
 
@@ -1601,7 +1606,7 @@ interface Tool {
   readonly attribute USVString origin;
   readonly attribute object? annotations;
 
-  Promise<DOMString> execute(optional object inputObject, optional ToolExecuteOptions options = {});
+  Promise<any> execute(optional object inputObject, optional ToolExecuteOptions options = {});
 };
 </xmp>
 
@@ -1690,12 +1695,13 @@ Each {{Tool}} object has the following associated members:
 
   : <code><var ignore>tool</var>.{{Tool/execute(inputObject, options)}}</code>
   :: Executes the tool on the document it was registered on, on behalf of the document that
-     obtained this {{Tool}}. Returns a promise that resolves to the stringified result of the tool's
-     execution, or rejects with a {{ToolExecutionError}} if the tool's {{ToolManagerTool/execute}}
-     callback rejected (or threw); the {{ToolExecutionError}}'s {{DOMException/message}} and
+     obtained this {{Tool}}. Returns a promise that resolves to a copy of the tool's result, made by
+     serializing the result to JSON in the tool's document and parsing it back in this one, or
+     rejects with a {{ToolExecutionError}} if the tool's {{ToolManagerTool/execute}} callback
+     rejected (or threw); the {{ToolExecutionError}}'s {{DOMException/message}} and
      {{ToolExecutionError/cause}} carry the tool's rejection reason. The promise rejects with other
-     {{DOMException}}s when the tool could not be executed at all, for example a "{{NotFoundError}}"
-     {{DOMException}} if the tool is no longer registered.
+     {{DOMException}}s when the tool could not be executed at all, for example a
+     "{{NotFoundError}}" {{DOMException}} if the tool is no longer registered.
 
      This {{Tool}} identifies the exact tool registration that {{ModelContext/getTools()}} returned,
      so if that tool has since been unregistered, execution fails, even if a different tool has
@@ -1703,6 +1709,10 @@ Each {{Tool}} object has the following associated members:
      {{Tool/execute(inputObject, options)/inputObject}} argument for the tool; it's expected to match
      the schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
      receives an empty object.
+
+     If the tool's {{ToolManagerTool/execute}} callback returns nothing, the promise resolves with
+     null. If it returns a value that JSON can't represent, such as a function, the promise rejects
+     with an "{{OperationError}}" {{DOMException}}.
 </dl>
 
 <div algorithm>
@@ -1891,7 +1901,12 @@ are:
          navigable=]'s [=traversable navigable/pending tool executions map=][|uuid|].
 
       1. If |error| is null, then [=queue a global task=] on the [=webmcp task source=] given
-         |callerDocument|'s [=relevant global object=] to [=resolve=] |promise| with |result|.
+         |callerDocument|'s [=relevant global object=] to [=resolve=] |promise| with the result of
+         [=parse a JSON string to a JavaScript value=], in |callerDocument|'s [=relevant realm=],
+         given |result|.
+
+         Note: This will never throw an exception, because |result| was produced by [=serializing
+         a JavaScript value to a JSON string=] in [=invoke the execute callback=].
 
       1. Otherwise, [=queue a global task=] on the [=webmcp task source=] given |callerDocument|'s
          [=relevant global object=] to run these steps:
