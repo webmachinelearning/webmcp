@@ -360,7 +360,7 @@ To <dfn>cancel a pending tool execution</dfn> given a [=traversable navigable=] 
    Note: See <a href=#pending-execution-removal-race>this note</a> to learn how a tool's natural
    resolution/rejection can race with the caller's cancellation. This might result in the pending
    execution entry for |uuid| being removed before we get here. In that case, the
-   {{ModelContext/executeTool()}} promise will still be rejected with the abort
+   {{Tool/execute()}} promise will still be rejected with the abort
    [=AbortSignal/abort reason=], and will never observe the tool's natural resolution/rejection.
 
 1. Let |execution| be |traversable|'s [=traversable navigable/pending tool executions map=][|uuid|].
@@ -546,7 +546,7 @@ internal value=] |uuid|, are as follows. The |completionSteps| algorithm takes a
 
    <div class=note>
     <p>This protects against a race between tool unregistration and execution: the tool might have
-    been unregistered after {{ModelContext/executeTool()}} checked for its existence [=in
+    been unregistered after {{Tool/execute()}} checked for its existence [=in
     parallel=], but before these steps run.</p>
 
     <p>Because tools are looked up by |toolId| rather than by name, this also protects against the
@@ -580,7 +580,7 @@ internal value=] |uuid|, are as follows. The |completionSteps| algorithm takes a
      //
      // `oldTool` refers to the old tool, so this rejects with a "NotFoundError"
      // DOMException rather than executing the new tool.
-     document.modelContext.executeTool(oldTool, {a: 10});
+     oldTool.execute({a: 10});
      </xmp>
     </div>
    </div>
@@ -606,7 +606,7 @@ internal value=] |uuid|, run these steps:
 1. [=Assert=]: this did not throw an exception, and |inputObject| [=Object type|is an Object=].
 
    Note: |inputArguments| was produced by [=serialize a JavaScript object to a JSON object
-   string=] in {{ModelContext/executeTool()}}, which guarantees both.
+   string=] in {{Tool/execute()}}, which guarantees both.
 
 1. Let |controller| be a [=new=] {{AbortController}} created in |targetDocument|'s [=relevant
    realm=].
@@ -694,7 +694,7 @@ a [=unique internal value=] |tool id|, run these steps:
    Note: Unregistering a tool does not cancel an execution that has already reached the [=invoke the
    execute callback=] steps, even when the {{ToolExecuteCallback}} itself performs the
    unregistration. The registration-time {{ToolManagerRegisterToolOptions/signal}} only controls
-   tool availability, while the execution-time {{ModelContextExecuteToolOptions/signal}} controls
+   tool availability, while the execution-time {{ToolExecuteOptions/signal}} controls
    the lifetime of a specific invocation.
 
 1. Let |targetDocument| be |toolManager|'s [=ToolManager/associated Document|associated
@@ -829,7 +829,7 @@ Note: {{Window/toolManager}} is not `[SameObject]`, because a {{Window}} object 
 
 The {{ToolManager}} interface lets a {{Document}} register tools, handle their execution, and
 control when they are ready. It is obtained from {{Window/toolManager}}. Tools registered with it
-are discovered by {{ModelContext/getTools()}}, and executed with {{ModelContext/executeTool()}}.
+are discovered by {{ModelContext/getTools()}}, and executed with {{Tool/execute()}}.
 
 <xmp class="idl">
 [Exposed=Window, SecureContext]
@@ -1239,14 +1239,13 @@ dictionary ToolManagerRegisterToolOptions {
 
 <h3 id="model-context-container">ModelContext Interface</h3>
 
-The {{ModelContext}} interface provides methods for web applications to discover and execute tools
-registered with {{ToolManager}}.
+The {{ModelContext}} interface lets web applications to discover tools registered with
+{{ToolManager}}, as {{Tool}} objects that are executed with {{Tool/execute()}}.
 
 <xmp class="idl">
 [Exposed=Window, SecureContext]
 interface ModelContext : EventTarget {
   Promise<sequence<Tool>> getTools(optional ModelContextGetToolOptions options = {});
-  Promise<DOMString> executeTool(Tool tool, optional object inputObject, optional ModelContextExecuteToolOptions options = {});
 
   attribute EventHandler ontoolchange;
 };
@@ -1265,20 +1264,6 @@ is.
     agents written in JavaScript, and possibly living in <{iframe}>s. The [=user agent=]'s [=browser
     agent=] uses a different internal mechanism to retrieve the tools exposed to it.</p>
   </dd>
-
-  <dt><code><var ignore>document</var>.{{Document/modelContext}}.{{ModelContext/executeTool(tool, inputObject, options)}}</code></dt>
-  <dd>
-    <p>Executes a tool on the document it was registered on. Returns a promise that resolves to the
-    stringified result of the tool's execution.</p>
-
-    <p><var ignore>tool</var> is a {{Tool}}, retrieved by {{ModelContext/getTools()}}. It
-    identifies the exact tool registration that {{ModelContext/getTools()}} returned, so if that
-    tool has since been unregistered, execution fails, even if a different tool has since been
-    registered under the same name. Callers pass a JavaScript object in as the
-    {{ModelContext/executeTool(tool)/inputObject}} argument for the tool; it's expected to match the
-    schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
-    receives an empty object.</p>
-  </dd>
 </dl>
 
 <div class=example id=executing-a-discovered-tool>
@@ -1286,11 +1271,9 @@ is.
 
   ```js
   const tools = await document.modelContext.getTools();
-  const tool = tools.find(t => t.name === 'example_tool');
+  const tool = tools.find(t => t.name === "example_tool");
 
-  if (tool) {
-    const result = await document.modelContext.executeTool(tool, {message: "hello"});
-  }
+  const result = await tool?.execute({ message: "hello" });
   ```
 </div>
 
@@ -1441,11 +1424,207 @@ The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps
 
 </div>
 
-<div algorithm>
-The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</var>,
-<var>options</var>)</dfn> method steps are:
+<h4 id="model-context-get-tool-options">ModelContextGetToolOptions Dictionary</h4>
 
-1. Let |callerDocument| be [=this=]'s [=ModelContext/associated Document|associated
+The {{ModelContextGetToolOptions}} dictionary allows web applications to filter the tools returned
+by {{ModelContext/getTools()}}.
+
+<xmp class="idl">
+dictionary ModelContextGetToolOptions {
+  sequence<USVString> fromOrigins;
+};
+</xmp>
+
+<dl class="domintro">
+  : <code><var ignore>options</var>["{{ModelContextGetToolOptions/fromOrigins}}"]</code>
+  :: An array of origins from which to query tools. Documents whose origin appears in this list, or
+     are same-origin with the caller, have their tools queried. An empty list only includes
+     same-origin documents.
+</dl>
+
+<h3 id="tool-interface">Tool Interface</h3>
+
+The {{Tool}} interface represents a tool that has been registered and exposed to a document for
+execution. It is obtained by {{ModelContext/getTools()}}, and executed with {{Tool/execute()}}. A
+{{Tool}} is a snapshot of the tool at the time {{ModelContext/getTools()}} discovered it, and
+identifies that specific registration of the tool.
+
+Note: Each call to {{ModelContext/getTools()}} creates new {{Tool}} objects, even for tools that are
+still registered, so {{Tool}} objects from different calls are never `===` to each other.
+
+<xmp class="idl">
+[Exposed=Window, SecureContext]
+interface Tool {
+  readonly attribute DOMString name;
+  // `title` can be exposed as a `DOMString` since it was taken in by a
+  // `USVString`, meaning all unmatched surrogate processing has already been
+  // done, and there's no need to do it again on tool exposure.
+  readonly attribute DOMString title;
+  readonly attribute DOMString description;
+  readonly attribute object? inputSchema;
+  readonly attribute object? outputSchema;
+  readonly attribute WindowProxy? source;
+  readonly attribute USVString origin;
+  readonly attribute object? annotations;
+
+  Promise<DOMString> execute(optional object inputObject, optional ToolExecuteOptions options = {});
+};
+</xmp>
+
+Each {{Tool}} object has the following associated members:
+
+<dl dfn-for="Tool">
+  : <dfn>tool id</dfn>
+  :: a [=unique internal value=].
+
+     Note: This is the [=tool definition/tool id=] of the [=tool definition=] that this {{Tool}}
+     represents. It is not exposed to script; {{Tool/execute()}} uses it to execute exactly the
+     tool that {{ModelContext/getTools()}} returned.
+
+  : <dfn>name</dfn>
+  :: a [=string=].
+
+  : <dfn>title</dfn>
+  :: a [=string=].
+
+  : <dfn>description</dfn>
+  :: a [=string=].
+
+  : <dfn>input schema</dfn>
+  :: an {{object}}-or-null.
+
+  : <dfn>output schema</dfn>
+  :: an {{object}}-or-null.
+
+  : <dfn>source</dfn>
+  :: a weak reference to a {{Window}}.
+
+     Note: A {{Window}} can only be garbage collected after its associated {{Document}} has been
+     destroyed, and a destroyed {{Document}} can never again be [=Document/fully active=]. So
+     whether [=Tool/source=] has been garbage collected is not observable to script, and a {{Tool}}
+     does not keep the document that registered it alive.
+
+  : <dfn>origin</dfn>
+  :: an [=origin=].
+
+  : <dfn>annotations</dfn>
+  :: an {{object}}-or-null.
+</dl>
+
+<dl class="domintro">
+  : <code><var ignore>tool</var>.{{Tool/name}}</code>
+  :: A unique identifier for the tool. It is the same value provided at tool registration, via
+     {{ToolManagerTool/name}}.
+
+  : <code><var ignore>tool</var>.{{Tool/title}}</code>
+  :: A human-readable label for the tool. It is the same value provided at tool registration, via
+     {{NaturalLanguageProperties/title}}, or the empty string if the tool was registered without
+     {{ToolManagerTool/naturalLanguageProperties}} or without a {{NaturalLanguageProperties/title}}.
+
+  : <code><var ignore>tool</var>.{{Tool/description}}</code>
+  :: A natural language description of the tool's functionality. It is the same value provided at
+     tool registration, via {{NaturalLanguageProperties/description}}, or the empty string if the
+     tool was registered without {{ToolManagerTool/naturalLanguageProperties}}.
+
+  : <code><var ignore>tool</var>.{{Tool/inputSchema}}</code>
+  :: A JSON Schema object describing the expected input parameters for the tool
+     [[!JSON-SCHEMA]], or null if the tool was registered without
+     {{ToolManagerTool/naturalLanguageProperties}}. It is a deep copy of the schema provided at tool
+     registration, via {{NaturalLanguageProperties/inputSchema}}.
+
+  : <code><var ignore>tool</var>.{{Tool/outputSchema}}</code>
+  :: A JSON Schema object describing the expected output structure for the tool [[!JSON-SCHEMA]],
+     or null if the tool was registered without {{ToolManagerTool/naturalLanguageProperties}}. Tool
+     output is expected to conform to the provided schema, and [=agents=] may reject outputs that do
+     not validate. It is a deep copy of the schema provided at tool registration, via
+     {{NaturalLanguageProperties/outputSchema}}.
+
+  : <code><var ignore>tool</var>.{{Tool/source}}</code>
+  :: The {{WindowProxy}} of the document that registered the tool, or null if that document is no
+     longer [=Document/fully active=], e.g., because it was navigated away from.
+
+  : <code><var ignore>tool</var>.{{Tool/origin}}</code>
+  :: The origin of the document that registered the tool. This is only meaningful when the tool is
+     cross-origin, and the consumer of a tool cannot otherwise get the tool's origin from its
+     {{Tool/source}}. For same-origin tools, this is the same as the tool's {{Tool/source}}'s
+     {{WindowOrWorkerGlobalScope/origin}}, and the caller's own
+     {{Window}}.{{WindowOrWorkerGlobalScope/origin}}.
+
+  : <code><var ignore>tool</var>.{{Tool/annotations}}</code>
+  :: Annotations providing metadata about the tool, matching
+     {{NaturalLanguageProperties/annotations}}, or null if the tool was registered without any.
+
+  : <code><var ignore>tool</var>.{{Tool/execute(inputObject, options)}}</code>
+  :: Executes the tool on the document it was registered on, on behalf of the document that
+     obtained this {{Tool}}. Returns a promise that resolves to the stringified result of the
+     tool's execution.
+
+     This {{Tool}} identifies the exact tool registration that {{ModelContext/getTools()}} returned,
+     so if that tool has since been unregistered, execution fails, even if a different tool has
+     since been registered under the same name. Callers pass a JavaScript object in as the
+     {{Tool/execute(inputObject, options)/inputObject}} argument for the tool; it's expected to match
+     the schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
+     receives an empty object.
+</dl>
+
+<div algorithm>
+The <dfn attribute for=Tool>name</dfn> getter steps are to return [=this=]'s [=Tool/name=].
+</div>
+
+<div algorithm>
+The <dfn attribute for=Tool>title</dfn> getter steps are to return [=this=]'s [=Tool/title=].
+</div>
+
+<div algorithm>
+The <dfn attribute for=Tool>description</dfn> getter steps are to return [=this=]'s
+[=Tool/description=].
+</div>
+
+<div algorithm>
+The <dfn attribute for=Tool>inputSchema</dfn> getter steps are to return [=this=]'s [=Tool/input
+schema=].
+</div>
+
+<div algorithm>
+The <dfn attribute for=Tool>outputSchema</dfn> getter steps are to return [=this=]'s [=Tool/output
+schema=].
+</div>
+
+<div algorithm>
+The <dfn attribute for=Tool>source</dfn> getter steps are:
+
+1. Let |window| be [=this=]'s [=Tool/source=].
+
+1. If |window| has been garbage collected, or |window|'s [=associated Document|associated
+   <code>Document</code>=] is not [=Document/fully active=], then return null.
+
+1. Return |window|'s [=Window/browsing context=]'s {{WindowProxy}} object.
+
+Note: This getter returns null, rather than a {{WindowProxy}} whose \[[Window]] is different than
+|window|, once the document that registered the tool has been navigated away from or becomes
+detached. Unconditionally returning the stored |window|'s [=Window/browsing context=]'s
+{{WindowProxy}} would mislead the callers of {{Tool/source}} in those cases, since the proxy would
+follow multiple {{Window}} objects that have no relationship with the given tool. Note, however,
+that a {{WindowProxy}} obtained from this getter is <em>not</em> affected by the checks above, and
+keeps following its browsing context's [=browsing context/active window=] like any other
+{{WindowProxy}}.
+</div>
+
+<div algorithm>
+The <dfn attribute for=Tool>origin</dfn> getter steps are to return the [=serialization of an
+origin|serialization=] of [=this=]'s [=Tool/origin=].
+</div>
+
+<div algorithm>
+The <dfn attribute for=Tool>annotations</dfn> getter steps are to return [=this=]'s
+[=Tool/annotations=].
+</div>
+
+<div algorithm>
+The <dfn method for=Tool>execute(<var>inputObject</var>, <var>options</var>)</dfn> method steps
+are:
+
+1. Let |callerDocument| be [=this=]'s [=relevant global object=]'s [=associated Document|associated
    <code>Document</code>=].
 
 1. If |callerDocument| is not [=Document/fully active=], then return [=a promise rejected with=]
@@ -1454,7 +1633,7 @@ The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</
 1. If |callerDocument| is not [=allowed to use=] the "{{tools}}" feature, then return [=a promise
    rejected with=] a "{{NotAllowedError}}" {{DOMException}}.
 
-1. Let |expectedTargetOrigin| be |tool|'s [=Tool/origin=].
+1. Let |expectedTargetOrigin| be [=this=]'s [=Tool/origin=].
 
 1. If |expectedTargetOrigin| is an [=opaque origin=], then return [=a promise rejected with=] a
    "{{NotSupportedError}}" {{DOMException}}.
@@ -1472,7 +1651,7 @@ The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</
 
 1. Let |promise| be [=a new promise=] created in [=this=]'s [=relevant realm=].
 
-1. Let |targetWindow| be |tool|'s [=Tool/source=].
+1. Let |targetWindow| be [=this=]'s [=Tool/source=].
 
 1. If |targetWindow| has been garbage collected, or |targetWindow|'s [=associated
    Document|associated <code>Document</code>=] is not [=Document/fully active=], then return [=a
@@ -1483,9 +1662,9 @@ The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</
 
 1. Let |uuid| be a new [=unique internal value=].
 
-1. If |options|'s {{ModelContextExecuteToolOptions/signal}} [=map/exists=], then:
+1. If |options|'s {{ToolExecuteOptions/signal}} [=map/exists=], then:
 
-   1. Let |signal| be |options|'s {{ModelContextExecuteToolOptions/signal}}.
+   1. Let |signal| be |options|'s {{ToolExecuteOptions/signal}}.
 
    1. If |signal| is [=AbortSignal/aborted=], then return [=a promise rejected with=] |signal|'s
       [=AbortSignal/abort reason=].
@@ -1517,7 +1696,7 @@ The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</
    1. Let |targetToolMap| be |targetDocument|'s [=Document/associated ToolManager|associated
       <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool manager/tool map=].
 
-   1. Let |toolId| be |tool|'s [=Tool/tool id=].
+   1. Let |toolId| be [=this=]'s [=Tool/tool id=].
 
    1. If |targetToolMap|[|toolId|] does not [=map/exist=], then [=queue a global task=] on the
       [=webmcp task source=] given |callerDocument|'s [=relevant global object=] to [=reject=]
@@ -1525,12 +1704,12 @@ The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</
 
    1. Let |tool definition| be |targetToolMap|[|toolId|].
 
-   1. [=Assert=]: |tool definition|'s [=tool definition/name=] is |tool|'s [=Tool/name=].
+   1. [=Assert=]: |tool definition|'s [=tool definition/name=] is [=this=]'s [=Tool/name=].
 
    1. [=Assert=]: |targetOrigin| is [=same origin=] with |expectedTargetOrigin|.
 
       Note: |tool definition| was registered by |targetDocument|, which is the document whose
-      [=Document/origin=] |tool|'s [=Tool/origin=] was set to.
+      [=Document/origin=] [=this=]'s [=Tool/origin=] was set to.
 
    1. If [=tool is exposed to an origin=] given |targetOrigin|, |tool definition|'s [=tool
       definition/exposed origins=], and |callerOrigin| returns false, then [=queue a global task=]
@@ -1610,202 +1789,20 @@ The <dfn method for=ModelContext>executeTool(<var>tool</var>, <var>inputObject</
 
 </div>
 
-<h4 id="model-context-get-tool-options">ModelContextGetToolOptions Dictionary</h4>
+<h4 id="tool-execute-options">ToolExecuteOptions Dictionary</h4>
 
-The {{ModelContextGetToolOptions}} dictionary allows web applications to filter the tools returned
-by {{ModelContext/getTools()}}.
-
-<xmp class="idl">
-dictionary ModelContextGetToolOptions {
-  sequence<USVString> fromOrigins;
-};
-</xmp>
-
-<dl class="domintro">
-  : <code><var ignore>options</var>["{{ModelContextGetToolOptions/fromOrigins}}"]</code>
-  :: An array of origins from which to query tools. Documents whose origin appears in this list, or
-     are same-origin with the caller, have their tools queried. An empty list only includes
-     same-origin documents.
-</dl>
-
-<h4 id="model-context-execute-tool-options">ModelContextExecuteToolOptions Dictionary</h4>
-
-The {{ModelContextExecuteToolOptions}} dictionary allows web applications to pass options to
-{{ModelContext/executeTool()}}.
+The {{ToolExecuteOptions}} dictionary allows web applications to pass options to
+{{Tool/execute()}}.
 
 <xmp class="idl">
-dictionary ModelContextExecuteToolOptions {
+dictionary ToolExecuteOptions {
   AbortSignal signal;
 };
 </xmp>
 
 <dl class="domintro">
-  : <code><var ignore>options</var>["{{ModelContextExecuteToolOptions/signal}}"]</code>
+  : <code><var ignore>options</var>["{{ToolExecuteOptions/signal}}"]</code>
   :: An {{AbortSignal}} that can be used to cancel the execution of the tool.
-</dl>
-
-<h4 id="tool-interface">Tool Interface</h4>
-
-The {{Tool}} interface represents a tool that has been registered and exposed to a document for
-execution. It is obtained by {{ModelContext/getTools()}}, and executed with
-{{ModelContext/executeTool()}}. A {{Tool}} is a snapshot of the tool at the time
-{{ModelContext/getTools()}} discovered it, and identifies that specific registration of the tool.
-
-Note: Each call to {{ModelContext/getTools()}} creates new {{Tool}} objects, even for tools that are
-still registered, so {{Tool}} objects from different calls are never `===` to each other.
-
-<xmp class="idl">
-[Exposed=Window, SecureContext]
-interface Tool {
-  readonly attribute DOMString name;
-  // `title` can be exposed as a `DOMString` since it was taken in by a
-  // `USVString`, meaning all unmatched surrogate processing has already been
-  // done, and there's no need to do it again on tool exposure.
-  readonly attribute DOMString title;
-  readonly attribute DOMString description;
-  readonly attribute object? inputSchema;
-  readonly attribute object? outputSchema;
-  readonly attribute WindowProxy? source;
-  readonly attribute USVString origin;
-  readonly attribute object? annotations;
-};
-</xmp>
-
-Each {{Tool}} object has the following associated members:
-
-<dl dfn-for="Tool">
-  : <dfn>tool id</dfn>
-  :: a [=unique internal value=].
-
-     Note: This is the [=tool definition/tool id=] of the [=tool definition=] that this {{Tool}}
-     represents. It is not exposed to script; {{ModelContext/executeTool()}} uses it to execute
-     exactly the tool that {{ModelContext/getTools()}} returned.
-
-  : <dfn>name</dfn>
-  :: a [=string=].
-
-  : <dfn>title</dfn>
-  :: a [=string=].
-
-  : <dfn>description</dfn>
-  :: a [=string=].
-
-  : <dfn>input schema</dfn>
-  :: an {{object}}-or-null.
-
-  : <dfn>output schema</dfn>
-  :: an {{object}}-or-null.
-
-  : <dfn>source</dfn>
-  :: a weak reference to a {{Window}}.
-
-     Note: A {{Window}} can only be garbage collected after its associated {{Document}} has been
-     destroyed, and a destroyed {{Document}} can never again be [=Document/fully active=]. So
-     whether [=Tool/source=] has been garbage collected is not observable to script, and a {{Tool}}
-     does not keep the document that registered it alive.
-
-  : <dfn>origin</dfn>
-  :: an [=origin=].
-
-  : <dfn>annotations</dfn>
-  :: an {{object}}-or-null.
-</dl>
-
-<div algorithm>
-The <dfn attribute for=Tool>name</dfn> getter steps are to return [=this=]'s [=Tool/name=].
-</div>
-
-<div algorithm>
-The <dfn attribute for=Tool>title</dfn> getter steps are to return [=this=]'s [=Tool/title=].
-</div>
-
-<div algorithm>
-The <dfn attribute for=Tool>description</dfn> getter steps are to return [=this=]'s
-[=Tool/description=].
-</div>
-
-<div algorithm>
-The <dfn attribute for=Tool>inputSchema</dfn> getter steps are to return [=this=]'s [=Tool/input
-schema=].
-</div>
-
-<div algorithm>
-The <dfn attribute for=Tool>outputSchema</dfn> getter steps are to return [=this=]'s [=Tool/output
-schema=].
-</div>
-
-<div algorithm>
-The <dfn attribute for=Tool>source</dfn> getter steps are:
-
-1. Let |window| be [=this=]'s [=Tool/source=].
-
-1. If |window| has been garbage collected, or |window|'s [=associated Document|associated
-   <code>Document</code>=] is not [=Document/fully active=], then return null.
-
-1. Return |window|'s [=Window/browsing context=]'s {{WindowProxy}} object.
-
-Note: This getter returns null, rather than a {{WindowProxy}} whose \[[Window]] is different than
-|window|, once the document that registered the tool has been navigated away from or becomes
-detached. Unconditionally returning the stored |window|'s [=Window/browsing context=]'s
-{{WindowProxy}} would mislead the callers of {{Tool/source}} in those cases, since the proxy would
-follow multiple {{Window}} objects that have no relationship with the given tool. Note, however,
-that a {{WindowProxy}} obtained from this getter is <em>not</em> affected by the checks above, and
-keeps following its browsing context's [=browsing context/active window=] like any other
-{{WindowProxy}}.
-</div>
-
-<div algorithm>
-The <dfn attribute for=Tool>origin</dfn> getter steps are to return the [=serialization of an
-origin|serialization=] of [=this=]'s [=Tool/origin=].
-</div>
-
-<div algorithm>
-The <dfn attribute for=Tool>annotations</dfn> getter steps are to return [=this=]'s
-[=Tool/annotations=].
-</div>
-
-<dl class="domintro">
-  : <code><var ignore>tool</var>.{{Tool/name}}</code>
-  :: A unique identifier for the tool. It is the same value provided at tool registration, via
-     {{ToolManagerTool/name}}.
-
-  : <code><var ignore>tool</var>.{{Tool/title}}</code>
-  :: A human-readable label for the tool. It is the same value provided at tool registration, via
-     {{NaturalLanguageProperties/title}}, or the empty string if the tool was registered without
-     {{ToolManagerTool/naturalLanguageProperties}} or without a {{NaturalLanguageProperties/title}}.
-
-  : <code><var ignore>tool</var>.{{Tool/description}}</code>
-  :: A natural language description of the tool's functionality. It is the same value provided at
-     tool registration, via {{NaturalLanguageProperties/description}}, or the empty string if the
-     tool was registered without {{ToolManagerTool/naturalLanguageProperties}}.
-
-  : <code><var ignore>tool</var>.{{Tool/inputSchema}}</code>
-  :: A JSON Schema object describing the expected input parameters for the tool
-     [[!JSON-SCHEMA]], or null if the tool was registered without
-     {{ToolManagerTool/naturalLanguageProperties}}. It is a deep copy of the schema provided at tool
-     registration, via {{NaturalLanguageProperties/inputSchema}}.
-
-  : <code><var ignore>tool</var>.{{Tool/outputSchema}}</code>
-  :: A JSON Schema object describing the expected output structure for the tool [[!JSON-SCHEMA]],
-     or null if the tool was registered without {{ToolManagerTool/naturalLanguageProperties}}. Tool
-     output is expected to conform to the provided schema, and [=agents=] may reject outputs that do
-     not validate. It is a deep copy of the schema provided at tool registration, via
-     {{NaturalLanguageProperties/outputSchema}}.
-
-  : <code><var ignore>tool</var>.{{Tool/source}}</code>
-  :: The {{WindowProxy}} of the document that registered the tool, or null if that document is no
-     longer [=Document/fully active=], e.g., because it was navigated away from.
-
-  : <code><var ignore>tool</var>.{{Tool/origin}}</code>
-  :: The origin of the document that registered the tool. This is only meaningful when the tool is
-     cross-origin, and the consumer of a tool cannot otherwise get the tool's origin from its
-     {{Tool/source}}. For same-origin tools, this is the same as the tool's {{Tool/source}}'s
-     {{WindowOrWorkerGlobalScope/origin}}, and the caller's own
-     {{Window}}.{{WindowOrWorkerGlobalScope/origin}}.
-
-  : <code><var ignore>tool</var>.{{Tool/annotations}}</code>
-  :: Annotations providing metadata about the tool, matching
-     {{NaturalLanguageProperties/annotations}}, or null if the tool was registered without any.
 </dl>
 
 
@@ -2428,7 +2425,7 @@ another without explicit consent.
 In WebMCP, a registered tool's {{ToolManagerTool/execute}} callback always runs within the
 registering {{Document}}'s execution context, with full access to that [=origin=]'s DOM, storage,
 and ambient credentials. Consequently, allowing a cross-origin {{Document}} in the frame tree to
-discover a tool ({{ModelContext/getTools()}}), invoke it ({{ModelContext/executeTool()}}), and
+discover a tool ({{ModelContext/getTools()}}), invoke it ({{Tool/execute()}}), and
 receive its serialized return value crosses a privilege boundary. Without strict enforcement, a
 malicious frame (either a main frame or an embedded frame) could silently invoke privileged
 operations or extract sensitive state from another [=origin=].
@@ -2445,7 +2442,7 @@ gates are satisfied:
   <li>
     <strong>Embedder Delegation via Permissions Policy (<code>allow="tools"</code>)</strong>: Access
     to all WebMCP APIs ({{ToolManager/registerTool()}}, {{ModelContext/getTools()}}, and
-    {{ModelContext/executeTool()}}) is gated behind the "{{tools}}" [=policy-controlled feature=],
+    {{Tool/execute()}}) is gated behind the "{{tools}}" [=policy-controlled feature=],
     whose [=policy-controlled feature/default allowlist=] is <code>[=default
     allowlist/'self'=]</code>. Consequently, a cross-origin <{iframe}> cannot register or expose
     tools—nor will an ancestor's {{ModelContext/getTools()}} traversal inspect that subframe—unless
@@ -2458,7 +2455,7 @@ gates are satisfied:
     the permitted caller [=origins=] in {{ToolManagerRegisterToolOptions/exposedTo}}. Each listed
     [=origin=] must be a valid, [$is origin potentially trustworthy?|potentially trustworthy$]
     [=origin=]. During both discovery ({{ModelContext/getTools()}}) and invocation
-    ({{ModelContext/executeTool()}}), the [=user agent=] evaluates the [=tool is exposed to an
+    ({{Tool/execute()}}), the [=user agent=] evaluates the [=tool is exposed to an
     origin=] algorithm, ensuring that only callers whose [=Document/origin=] is [=same origin=] with
     the tool owner or explicitly listed in {{ToolManagerRegisterToolOptions/exposedTo}} can access
     the tool.
