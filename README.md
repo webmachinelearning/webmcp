@@ -372,9 +372,9 @@ Any document in the tree matching these origins (and allowed to use `tools` perm
 - Receive the `toolchange` event on its `document.modelContext` when the tool is registered or unregistered.
 - Be able to discover and run the tools
 
-#### Discovering and running tools: `getTools()` and `executeTool()`
+#### Discovering and running tools: `getTools()` and `Tool#execute()`
 
-Once tools are registered, in-page agents can discover and invoke them using `getTools()` and `executeTool()`.
+Once tools are registered, in-page agents can discover them using `getTools()`, and invoke them with the returned `Tool`s' `execute()` method.
 
 Calling `document.modelContext.getTools()` returns a promise that resolves with an array of [`Tool`](https://webmachinelearning.github.io/webmcp/#tool) objects. Each `Tool` exposes the tool's `name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `origin`, and `source` (the owner window). By default, `getTools()` only returns tools registered by documents same-origin with the caller in the frame tree. To retrieve cross-origin tools, you must explicitly list their origins in the `fromOrigins` option. This array only supports secure origins.
 
@@ -396,7 +396,7 @@ const crossOriginTools = await document.modelContext.getTools({
 });
 ```
 
-An agent executes a discovered `Tool` by passing it and input arguments along to `document.modelContext.executeTool()`. The browser securely mediates the execution, ensuring the [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) and [`fromOrigins`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextgettooloptions-fromorigins) agree, and the tool runs in the tool owner's execution context. `Tool` objects can only be obtained from `getTools()`, and each one refers to the specific tool registration it was returned for: if that tool is unregistered, executing the `Tool` fails, even if a new tool is later registered under the same name.
+An agent executes a discovered `Tool` by calling its [`execute()`](https://webmachinelearning.github.io/webmcp/#dom-tool-execute) method with input arguments. The browser securely mediates the execution, ensuring the [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) and [`fromOrigins`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextgettooloptions-fromorigins) agree, and the tool runs in the tool owner's execution context. `Tool` objects can only be obtained from `getTools()`, and each one refers to the specific tool registration it was returned for: if that tool is unregistered, executing the `Tool` fails, even if a new tool is later registered under the same name.
 
 ```js
 const tools = await document.modelContext.getTools();
@@ -404,10 +404,7 @@ const addTodoTool = tools.find(t => t.name === "add-todo");
 
 if (addTodoTool) {
   try {
-    const result = await document.modelContext.executeTool(
-      addTodoTool,
-      { text: "Buy groceries" }
-    );
+    const result = await addTodoTool.execute({ text: "Buy groceries" });
     console.log("Tool result:", result);
   } catch (error) {
     console.error("Tool execution failed:", error);
@@ -422,8 +419,7 @@ Tool invocations can be cancelled mid-execution (e.g., if the user aborts an ong
 ```js
 const controller = new AbortController();
 
-const executionPromise = document.modelContext.executeTool(
-  addTodoTool,
+const executionPromise = addTodoTool.execute(
   { text: "Buy groceries" },
   { signal: controller.signal }
 );
