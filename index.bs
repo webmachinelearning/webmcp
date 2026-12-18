@@ -1239,8 +1239,8 @@ dictionary ToolManagerRegisterToolOptions {
 
 <h3 id="model-context-container">ModelContext Interface</h3>
 
-The {{ModelContext}} interface provides methods for web applications to discover tools registered
-with {{ToolManager}}, as {{Tool}} objects that are executed with {{Tool/execute()}}.
+The {{ModelContext}} interface lets web applications to discover tools registered with
+{{ToolManager}}, as {{Tool}} objects that are executed with {{Tool/execute()}}.
 
 <xmp class="idl">
 [Exposed=Window, SecureContext]
@@ -1271,11 +1271,9 @@ is.
 
   ```js
   const tools = await document.modelContext.getTools();
-  const tool = tools.find(t => t.name === 'example_tool');
+  const tool = tools.find(t => t.name === "example_tool");
 
-  if (tool) {
-    const result = await tool.execute({message: "hello"});
-  }
+  const result = await tool?.execute({ message: "hello" });
   ```
 </div>
 
@@ -1513,6 +1511,62 @@ Each {{Tool}} object has the following associated members:
   :: an {{object}}-or-null.
 </dl>
 
+<dl class="domintro">
+  : <code><var ignore>tool</var>.{{Tool/name}}</code>
+  :: A unique identifier for the tool. It is the same value provided at tool registration, via
+     {{ToolManagerTool/name}}.
+
+  : <code><var ignore>tool</var>.{{Tool/title}}</code>
+  :: A human-readable label for the tool. It is the same value provided at tool registration, via
+     {{NaturalLanguageProperties/title}}, or the empty string if the tool was registered without
+     {{ToolManagerTool/naturalLanguageProperties}} or without a {{NaturalLanguageProperties/title}}.
+
+  : <code><var ignore>tool</var>.{{Tool/description}}</code>
+  :: A natural language description of the tool's functionality. It is the same value provided at
+     tool registration, via {{NaturalLanguageProperties/description}}, or the empty string if the
+     tool was registered without {{ToolManagerTool/naturalLanguageProperties}}.
+
+  : <code><var ignore>tool</var>.{{Tool/inputSchema}}</code>
+  :: A JSON Schema object describing the expected input parameters for the tool
+     [[!JSON-SCHEMA]], or null if the tool was registered without
+     {{ToolManagerTool/naturalLanguageProperties}}. It is a deep copy of the schema provided at tool
+     registration, via {{NaturalLanguageProperties/inputSchema}}.
+
+  : <code><var ignore>tool</var>.{{Tool/outputSchema}}</code>
+  :: A JSON Schema object describing the expected output structure for the tool [[!JSON-SCHEMA]],
+     or null if the tool was registered without {{ToolManagerTool/naturalLanguageProperties}}. Tool
+     output is expected to conform to the provided schema, and [=agents=] may reject outputs that do
+     not validate. It is a deep copy of the schema provided at tool registration, via
+     {{NaturalLanguageProperties/outputSchema}}.
+
+  : <code><var ignore>tool</var>.{{Tool/source}}</code>
+  :: The {{WindowProxy}} of the document that registered the tool, or null if that document is no
+     longer [=Document/fully active=], e.g., because it was navigated away from.
+
+  : <code><var ignore>tool</var>.{{Tool/origin}}</code>
+  :: The origin of the document that registered the tool. This is only meaningful when the tool is
+     cross-origin, and the consumer of a tool cannot otherwise get the tool's origin from its
+     {{Tool/source}}. For same-origin tools, this is the same as the tool's {{Tool/source}}'s
+     {{WindowOrWorkerGlobalScope/origin}}, and the caller's own
+     {{Window}}.{{WindowOrWorkerGlobalScope/origin}}.
+
+  : <code><var ignore>tool</var>.{{Tool/annotations}}</code>
+  :: Annotations providing metadata about the tool, matching
+     {{NaturalLanguageProperties/annotations}}, or null if the tool was registered without any.
+
+  : <code><var ignore>tool</var>.{{Tool/execute(inputObject, options)}}</code>
+  :: Executes the tool on the document it was registered on, on behalf of the document that
+     obtained this {{Tool}}. Returns a promise that resolves to the stringified result of the
+     tool's execution.
+
+     This {{Tool}} identifies the exact tool registration that {{ModelContext/getTools()}} returned,
+     so if that tool has since been unregistered, execution fails, even if a different tool has
+     since been registered under the same name. Callers pass a JavaScript object in as the
+     {{Tool/execute(inputObject, options)/inputObject}} argument for the tool; it's expected to match
+     the schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
+     receives an empty object.
+</dl>
+
 <div algorithm>
 The <dfn attribute for=Tool>name</dfn> getter steps are to return [=this=]'s [=Tool/name=].
 </div>
@@ -1734,62 +1788,6 @@ are:
 1. Return |promise|.
 
 </div>
-
-<dl class="domintro">
-  : <code><var ignore>tool</var>.{{Tool/name}}</code>
-  :: A unique identifier for the tool. It is the same value provided at tool registration, via
-     {{ToolManagerTool/name}}.
-
-  : <code><var ignore>tool</var>.{{Tool/title}}</code>
-  :: A human-readable label for the tool. It is the same value provided at tool registration, via
-     {{NaturalLanguageProperties/title}}, or the empty string if the tool was registered without
-     {{ToolManagerTool/naturalLanguageProperties}} or without a {{NaturalLanguageProperties/title}}.
-
-  : <code><var ignore>tool</var>.{{Tool/description}}</code>
-  :: A natural language description of the tool's functionality. It is the same value provided at
-     tool registration, via {{NaturalLanguageProperties/description}}, or the empty string if the
-     tool was registered without {{ToolManagerTool/naturalLanguageProperties}}.
-
-  : <code><var ignore>tool</var>.{{Tool/inputSchema}}</code>
-  :: A JSON Schema object describing the expected input parameters for the tool
-     [[!JSON-SCHEMA]], or null if the tool was registered without
-     {{ToolManagerTool/naturalLanguageProperties}}. It is a deep copy of the schema provided at tool
-     registration, via {{NaturalLanguageProperties/inputSchema}}.
-
-  : <code><var ignore>tool</var>.{{Tool/outputSchema}}</code>
-  :: A JSON Schema object describing the expected output structure for the tool [[!JSON-SCHEMA]],
-     or null if the tool was registered without {{ToolManagerTool/naturalLanguageProperties}}. Tool
-     output is expected to conform to the provided schema, and [=agents=] may reject outputs that do
-     not validate. It is a deep copy of the schema provided at tool registration, via
-     {{NaturalLanguageProperties/outputSchema}}.
-
-  : <code><var ignore>tool</var>.{{Tool/source}}</code>
-  :: The {{WindowProxy}} of the document that registered the tool, or null if that document is no
-     longer [=Document/fully active=], e.g., because it was navigated away from.
-
-  : <code><var ignore>tool</var>.{{Tool/origin}}</code>
-  :: The origin of the document that registered the tool. This is only meaningful when the tool is
-     cross-origin, and the consumer of a tool cannot otherwise get the tool's origin from its
-     {{Tool/source}}. For same-origin tools, this is the same as the tool's {{Tool/source}}'s
-     {{WindowOrWorkerGlobalScope/origin}}, and the caller's own
-     {{Window}}.{{WindowOrWorkerGlobalScope/origin}}.
-
-  : <code><var ignore>tool</var>.{{Tool/annotations}}</code>
-  :: Annotations providing metadata about the tool, matching
-     {{NaturalLanguageProperties/annotations}}, or null if the tool was registered without any.
-
-  : <code><var ignore>tool</var>.{{Tool/execute(inputObject, options)}}</code>
-  :: Executes the tool on the document it was registered on, on behalf of the document that
-     obtained this {{Tool}}. Returns a promise that resolves to the stringified result of the
-     tool's execution.
-
-     This {{Tool}} identifies the exact tool registration that {{ModelContext/getTools()}} returned,
-     so if that tool has since been unregistered, execution fails, even if a different tool has
-     since been registered under the same name. Callers pass a JavaScript object in as the
-     {{Tool/execute(inputObject, options)/inputObject}} argument for the tool; it's expected to match
-     the schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
-     receives an empty object.
-</dl>
 
 <h4 id="tool-execute-options">ToolExecuteOptions Dictionary</h4>
 
