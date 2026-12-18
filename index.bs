@@ -1442,7 +1442,7 @@ dictionary ModelContextGetToolOptions {
      same-origin documents.
 </dl>
 
-<h4 id="tool-interface">Tool Interface</h4>
+<h3 id="tool-interface">Tool Interface</h3>
 
 The {{Tool}} interface represents a tool that has been registered and exposed to a document for
 execution. It is obtained by {{ModelContext/getTools()}}, and executed with {{Tool/execute()}}. A
