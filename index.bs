@@ -758,7 +758,9 @@ internal value=] |uuid|, run these steps:
        1. If |targetDocument| is not [=Document/fully active=], then abort these steps.
 
           Note: [=capture a tool rejection|Capturing a tool rejection=] runs script, like
-          serializing a result does, and the same reasoning applies.
+          serializing a result does, and the same reasoning applies: <a
+          href=#target-destroyed-cleanup>this specification's unloading document cleanup
+          steps</a> settle the caller's {{Tool/execute()}} promise.
 
        1. Run |completionSteps| given null, [=tool execution error/tool rejected=], and
           |rejection|.
