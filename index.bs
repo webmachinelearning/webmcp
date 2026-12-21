@@ -755,6 +755,11 @@ internal value=] |uuid|, run these steps:
 
        1. Let |rejection| be the result of [=capture a tool rejection|capturing a tool rejection=] given |r|.
 
+       1. If |targetDocument| is not [=Document/fully active=], then abort these steps.
+
+          Note: [=capture a tool rejection|Capturing a tool rejection=] runs script, like
+          serializing a result does, and the same reasoning applies.
+
        1. Run |completionSteps| given null, [=tool execution error/tool rejected=], and
           |rejection|.
 
