@@ -2019,14 +2019,13 @@ Their [=serialization steps=], given |value| and |serialized|, are:
 1. Run the {{DOMException}} [=serialization steps=] given |value| and |serialized|.
 
 1. Set |serialized|.\[[Cause]] to ? [=sub-serialization=] of |value|'s
-   [=ToolExecutionError/cause=]. While doing so, the user agent must not attach a serialized
-   representation of the `stack` property of any {{Error}} to |serialized|.\[[Cause]], as when
-   [=capture a tool rejection|capturing a tool rejection=].
+   [=ToolExecutionError/cause=].
 
-   Note: A {{ToolExecutionError}}'s {{ToolExecutionError/cause}} came out of a serialization that
-   already omitted stacks, so this only matters if script has since set one. It keeps a
-   {{ToolExecutionError}} from conveying a stack by any route, given that the {{DOMException}}
-   [=serialization steps=] do not convey its own.
+   Note: Unlike when [=capture a tool rejection|capturing a tool rejection=], this serializes any
+   {{Error}}'s `stack` as [$StructuredSerializeInternal$] suggests. The
+   {{ToolExecutionError/cause}} arrived without stacks, so any that are present were set, or
+   belong to {{Error}}s that were added, by script in the realm that holds the
+   {{ToolExecutionError}}, which is sending its own stacks, as it can with any {{Error}}.
 
 </div>
 
