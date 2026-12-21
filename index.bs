@@ -656,9 +656,10 @@ internal value=] |uuid|, run these steps:
 
           Note: Serializing |v| runs script, such as a getter or a `toJSON()` method, which can
           make |targetDocument| not [=Document/fully active=], for example by removing its
-          <{iframe}>. The [=unloading document cleanup steps=] then settle the caller's
-          {{Tool/execute()}} promise with [=tool execution error/target document unloaded=], so
-          the result, or the failure to serialize it, is dropped rather than racing them.
+          <{iframe}>. <a href=#target-destroyed-cleanup>This specification's unloading document
+          cleanup steps</a> then settle the caller's {{Tool/execute()}} promise with [=tool
+          execution error/target document unloaded=], so the result, or the failure to serialize
+          it, is dropped rather than racing them.
 
        1. If |serializationError| is not null, then run |completionSteps| given null and
           |serializationError|, and abort these steps.
