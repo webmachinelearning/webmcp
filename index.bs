@@ -2046,8 +2046,12 @@ To <dfn>create a ToolExecutionError</dfn> given a [=tool rejection=] |rejection|
       |deserializeResult|.\[[Value]].
 
       Note: Deserialization can fail if, for example, the reason contains a platform object whose
-      interface is not exposed in |realm|, or a {{SharedArrayBuffer}} and |realm| is in a
-      different [=agent cluster=]. The caller then gets the message but no cause.
+      interface is not exposed in |realm|; a {{FileSystemHandle}}, whose <a
+      href="https://fs.spec.whatwg.org/#filesystemhandle">deserialization steps</a> throw unless
+      |realm|'s origin is [=same origin=] with the origin it was serialized in; or a
+      {{SharedArrayBuffer}} or <code>WebAssembly.Module</code> while |realm| is in a different
+      [=agent cluster=]. The caller then gets the message but no cause, in the same way
+      that `postMessage()` delivers a `messageerror` event instead of a `message` event.
 
 1. Let |error| be a [=new=] {{ToolExecutionError}} created in |realm|, with its
    [=DOMException/name=] set to "<code>ToolExecutionError</code>", its [=DOMException/message=] set
