@@ -1899,6 +1899,11 @@ are:
    rejects the same way: a tool and its caller never share memory, even when they are in the same
    [=agent cluster=].
 
+   Issue(#432): Support transferring values, like `postMessage()`'s `transfer` option does, for both
+   the input and the result. Until then, a [=transferable object=] that can't be cloned, like a
+   {{MessagePort}}, throws a "{{DataCloneError}}" {{DOMException}} here, and an {{ArrayBuffer}} is
+   copied.
+
 1. If |callerDocument| is not [=Document/fully active=], then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
 
