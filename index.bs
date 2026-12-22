@@ -1381,8 +1381,9 @@ is.
 <div class=example id=handling-a-tool-rejection>
   A tool reports that it could not, or would not, do what it was asked by rejecting (or throwing),
   as it would from any other asynchronous function. The caller tells that apart from a failure to
-  execute the tool at all by the type of the rejection: a {{ToolExecutionError}} is the tool
-  speaking, and is worth passing on to the model; anything else is the platform.
+  execute the tool at all by the type of the rejection: a {{ToolExecutionError}} represents a
+  userland error in the tool, and is worth passing on to the model, while any other error is the
+  platform rejecting the tool call or its response for various reasons.
 
   ```js
   // -- Tool owner document. --
