@@ -173,7 +173,7 @@ await window.toolManager.registerTool({
 });
 ```
 
-`registerTool()` returns a `Promise<undefined>` that resolves once the browser records the registration. It rejects with `InvalidStateError` (inactive document, duplicate or invalid `name`, or empty `description`), `NotAllowedError` (`"tools"` permissions policy disabled), `TypeError` (invalid/unserializable schema object), `SecurityError` (non-trustworthy origin in `exposedTo`), or `signal.reason` if `options.signal` is already aborted.
+`registerTool()` returns a `Promise<undefined>` that resolves once the browser records the registration. It rejects with `InvalidStateError` (inactive document, duplicate or invalid `name`, or empty `description`), `TypeError` (invalid/unserializable schema object), `SecurityError` (non-trustworthy origin in `exposedTo`), or `signal.reason` if `options.signal` is already aborted.
 
 ### Generic Web-to-Web Tools (Structured-Cloneable I/O)
 
@@ -284,13 +284,13 @@ try {
 }
 ```
 
-### Cross-Origin Access and Permissions Policy
+### Cross-Origin Access
 
 Cross-origin tool sharing requires **two-sided opt-in**:
 1. The **provider** lists allowed trustworthy origins in `registerTool(tool, { exposedTo: ["https://agent.example"] })`. Same-origin documents are always allowed; tools with `naturalLanguageProperties` are also exposed to the browser's built-in agent (see [built-in agent exposure](#built-in-agent-default-exposure)).
 2. The **consumer** lists expected trustworthy origins in `new ToolSource(win, { fromOrigins: ["https://app.example"] })`. An empty `fromOrigins` list exposes only same-origin tools.
 
-Access is additionally governed by the [`"tools"` Permissions Policy](https://webmachinelearning.github.io/webmcp/#permissions-policy) (default `'self'`), which gates `registerTool()`, `waitForToolsUntil()`, and `Tool#execute()`. Delegate access to cross-origin iframes via `<iframe src="https://agent.example/" allow="tools">` or disable it with `Permissions-Policy: tools=()`.
+WebMCP's APIs are available in every secure-context document, including cross-origin iframes; no permissions policy gates them. Which documents can discover and run a tool is controlled only by `exposedTo` and `fromOrigins`.
 
 Currently, `Tool#execute()` is scoped to documents in the same traversable navigable (same tab/frame tree; cross-tab/popup execution is tracked in [Issue #227](https://github.com/webmachinelearning/webmcp/issues/227)), and opaque origins are not yet supported ([Issue #349](https://github.com/webmachinelearning/webmcp/issues/349)).
 
@@ -345,7 +345,7 @@ function leaveDesignEditor() {
 
 ```html
 <!-- Parent page (https://shop.example) -->
-<iframe id="assistant" src="https://assistant.example/" allow="tools"></iframe>
+<iframe id="assistant" src="https://assistant.example/"></iframe>
 <script type="module">
   await window.toolManager.registerTool({
     name: "filter-catalog",

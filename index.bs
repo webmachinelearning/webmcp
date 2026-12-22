@@ -1054,10 +1054,9 @@ Note: Although [=Document/tools ready=] is modified on the {{Document}}'s [=rele
 synchronize updates to [=Document/tools ready=] (for example, via inter-process communication to the
 browser process) ordered with updates to [=tool manager/tool map=].
 
-Issue(#328): [=Document/tools ready=] should be false when the {{Document}} is created, unless the
-{{Document}} is not [=allowed to use=] the "{{tools}}" feature. This gives authors an opportunity to
-use {{ToolManager/waitForToolsUntil()}} until a deterministic {{Document}} lifecycle point. The
-exact lifecycle point still needs to be resolved.
+Issue(#328): [=Document/tools ready=] should be false when the {{Document}} is created. This gives
+authors an opportunity to use {{ToolManager/waitForToolsUntil()}} until a deterministic
+{{Document}} lifecycle point. The exact lifecycle point still needs to be resolved.
 
 <h3 id="window-extension">Extensions to {{Window}}</h3>
 
@@ -1159,9 +1158,6 @@ are:
 
 1. If |tool owner| is not [=Document/fully active=], then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
-
-1. If |tool owner| is not [=allowed to use=] the "{{tools}}" feature, then return [=a promise
-   rejected with=] a "{{NotAllowedError}}" {{DOMException}}.
 
 1. Let |tool map| be [=this=]'s [=ToolManager/internal context=]'s [=tool manager/tool map=].
 
@@ -1315,9 +1311,6 @@ The <dfn method for=ToolManager>waitForToolsUntil(<var>promise</var>)</dfn> meth
 
 1. If |document| is not [=Document/fully active=], then [=exception/throw=] an "{{InvalidStateError}}"
    {{DOMException}}.
-
-1. If |document| is not [=allowed to use=] the "{{tools}}" feature, then [=exception/throw=] a
-   "{{NotAllowedError}}" {{DOMException}}.
 
 1. Let |context| be [=this=]'s [=ToolManager/internal context=].
 
@@ -2077,9 +2070,6 @@ are:
 1. If |callerDocument| is not [=Document/fully active=], then return [=a promise rejected with=]
    an "{{InvalidStateError}}" {{DOMException}}.
 
-1. If |callerDocument| is not [=allowed to use=] the "{{tools}}" feature, then return [=a promise
-   rejected with=] a "{{NotAllowedError}}" {{DOMException}}.
-
 1. Let |expectedTargetOrigin| be [=this=]'s [=Tool/origin=].
 
 1. If |expectedTargetOrigin| is an [=opaque origin=], then return [=a promise rejected with=] a
@@ -2520,12 +2510,6 @@ dictionary ToolCancelEventInit : EventInit {
   : <dfn>toolName</dfn>
   :: Returns the name of the tool whose execution was cancelled.
 </dl>
-
-<h3 id="permissions-policy">Permissions policy integration</h3>
-
-Access to the APIs in this specification is gated behind the [=policy-controlled feature=] "<dfn
-permission>tools</dfn>", which has a [=policy-controlled feature/default allowlist=] of
-<code>[=default allowlist/'self'=]</code>.
 
 <h2 id="interaction-with-agents">Interaction with agents</h2>
 
@@ -3075,17 +3059,9 @@ operations or extract sensitive state from another [=origin=].
 By default, WebMCP enforces strict [=same origin=] isolation: a tool registered via
 <code>window.{{Window/toolManager}}.{{ToolManager/registerTool()}}</code> is only visible to and
 executable by {{Document}}s that are [=same origin=] with the registering {{Document}} (tool owner). Cross-origin {{Document}}s cannot discover, observe
-changes to, or execute a tool unless three independent access-control gates are satisfied:
+changes to, or execute a tool unless two independent access-control gates are satisfied:
 
 <ol>
-  <li>
-    <strong>Embedder Delegation via Permissions Policy (<code>allow="tools"</code>)</strong>: Access
-    to {{ToolManager/registerTool()}} and {{Tool/execute()}} is gated behind the "{{tools}}"
-    [=policy-controlled feature=], whose [=policy-controlled feature/default allowlist=] is
-    <code>[=default allowlist/'self'=]</code>. Consequently, a cross-origin <{iframe}> cannot
-    register or expose tools unless the embedding {{Document}} explicitly delegates the
-    "{{tools}}" feature to the subframe via <code>&lt;iframe allow="tools"&gt;</code>.
-  </li>
   <li>
     <strong>Tool Provider Opt-In ({{ToolManagerRegisterToolOptions/exposedTo}})</strong>: A
     {{Document}} registering a tool must explicitly opt in to cross-origin exposure by specifying
@@ -3099,11 +3075,11 @@ changes to, or execute a tool unless three independent access-control gates are 
   </li>
   <li>
     <strong>Tool Consumer Opt-In ({{ToolSourceOptions/fromOrigins}})</strong>: Even when an
-    embedded cross-origin {{Document}} has been delegated <code>allow="tools"</code> and has exposed
-    a tool to its parent [=origin=] via {{ToolManagerRegisterToolOptions/exposedTo}}, a
-    {{ToolSource}} only lists tools from [=same origin=] {{Document}}s by default. To discover tools
-    from a cross-origin {{Document}}, the calling {{Document}} must also explicitly list the target
-    [=origin=] in {{ToolSourceOptions/fromOrigins}}.
+    embedded cross-origin {{Document}} has exposed a tool to its parent [=origin=] via
+    {{ToolManagerRegisterToolOptions/exposedTo}}, a {{ToolSource}} only lists tools from [=same
+    origin=] {{Document}}s by default. To discover tools from a cross-origin {{Document}}, the
+    calling {{Document}} must also explicitly list the target [=origin=] in
+    {{ToolSourceOptions/fromOrigins}}.
   </li>
 </ol>
 
@@ -3118,9 +3094,8 @@ third-party <{iframe}> could unilaterally expose tools with deceptive names or p
 descriptions ([[#metadata-description-attacks]]) into the parent page's {{ToolSource}}s.
 
 ```js
-// 1. Parent document (https://app.example.com) explicitly delegates the "tools"
-//    feature to the embedded widget (<iframe src="https://widget.example.org" allow="tools">)
-//    and explicitly requests tools from that origin via `fromOrigins`:
+// 1. Parent document (https://app.example.com) explicitly requests tools from the
+//    embedded widget's origin via `fromOrigins`:
 const toolSource = new ToolSource(iframe.contentWindow, {
   fromOrigins: ["https://widget.example.org"]
 });
@@ -3179,19 +3154,6 @@ tools in private browsing) may inadvertently leak information across this bounda
 respective private browsing modes are safely exposed to [=agents=] and that these agents have the ability to responsibly handle private browsing information.
 
 <h3 id="mitigations">Mitigations</h3>
-
-<h4 id="mitigation-disable-permissions-policy">Disabling WebMCP with Permissions Policy</h4>
-
-**What:** Disable access to WebMCP APIs in documents where WebMCP is not an intended capability.
-
-**Threats addressed:** Unintended tool registration or invocation by scripts executing in those
-documents, including scripts introduced by injection vulnerabilities or compromised dependencies.
-
-**How:** Site authors can deliver a <code>Permissions-Policy: tools=()</code> response header. The
-empty allowlist makes the {{tools}} [=policy-controlled feature=] unavailable to the document and its
-descendants; see [[#permissions-policy]]. This defense applies to every descendant frame, including
-both same-origin and cross-origin ones. The [=user agent=] enforces this before script runs on the
-page, protecting against malicious scripts or dependencies from using WebMCP APIs.
 
 <h4 id="mitigation-restrict-input-lengths">Restricting maximum input lengths</h4>
 

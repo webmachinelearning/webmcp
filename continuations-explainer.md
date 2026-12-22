@@ -144,9 +144,7 @@ partial interface ToolManager {
   different frame in the same page (for example, an `<iframe>`), or a document
   loaded by a later navigation in the tab.  Tokens can't be redeemed in other
   tabs or windows (including popups).
-* The redeeming document must be fully active, and must be allowed to use the
-  `"tools"` [permissions policy](https://www.w3.org/TR/permissions-policy/)
-  feature.
+* The redeeming document must be fully active.
 * The token must be redeemed within a limited time after it was requested.
   Chromium currently allows 30 seconds.  There is no limit on the number of
   navigations between requesting and redeeming the token.
