@@ -292,6 +292,14 @@ Cross-origin tool sharing requires **two-sided opt-in**:
 
 WebMCP's APIs are available in every secure-context document, including cross-origin iframes; no permissions policy gates them. Which documents can discover and run a tool is controlled only by `exposedTo` and `fromOrigins`.
 
+Exposing an iframe's tools to the browser's built-in agent is a separate decision. It requires the embedder to delegate the [`tool-composition` Permissions Policy](https://webmachinelearning.github.io/webmcp/#permissions-policy) feature, which is enabled for same-origin iframes by default:
+
+```html
+<iframe src="https://chat-bot-provider.example/" allow="tool-composition"></iframe>
+```
+
+A `Permissions-Policy: tool-composition=()` header keeps the tools of the page and of every iframe in it from being exposed to the built-in browser agent.
+
 Currently, `Tool#execute()` is scoped to documents in the same traversable navigable (same tab/frame tree; cross-tab/popup execution is tracked in [Issue #227](https://github.com/webmachinelearning/webmcp/issues/227)), and opaque origins are not yet supported ([Issue #349](https://github.com/webmachinelearning/webmcp/issues/349)).
 
 ## End-to-End Examples

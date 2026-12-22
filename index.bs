@@ -2511,6 +2511,19 @@ dictionary ToolCancelEventInit : EventInit {
   :: Returns the name of the tool whose execution was cancelled.
 </dl>
 
+<h3 id="permissions-policy">Permissions policy integration</h3>
+
+This specification defines a [=policy-controlled feature=] identified by the string "<dfn
+permission>tool-composition</dfn>". Its [=policy-controlled feature/default allowlist=] is
+<code>[=default allowlist/'self'=]</code>.
+
+The "{{tool-composition}}" feature controls whether the [=browser agent=] can use the tools
+registered by a {{Document}} together with the tools and content of other [=origins=] in the
+frame tree; see [[#browser-agent-exposure]]. It does not gate any of the APIs in this
+specification: whether tools are exposed to other {{Document}}s is
+controlled by {{ToolManagerRegisterToolOptions/exposedTo}} and
+{{ToolSourceOptions/fromOrigins}}.
+
 <h2 id="interaction-with-agents">Interaction with agents</h2>
 
 <h3 id="event-loop">Event loop integration</h3>
@@ -2525,6 +2538,28 @@ queued on its <dfn>AI agent queue</dfn>, which is the result of [=starting a new
 Conversely, steps queued *from* the [=browser agent=] onto the [=event loop=] of a given
 {{Document}} (i.e., the "main thread" where JavaScript runs) are queued on its [=relevant global
 object=]'s <dfn noexport>webmcp task source</dfn>.
+
+<h3 id="browser-agent-exposure">Exposure to the browser agent</h3>
+
+A [=user agent=] must not expose a [=tool definition=] to its [=browser agent=], for example in an
+[=observation=], unless the [=tool definition=] [=is exposed to the browser agent=].
+
+<div algorithm>
+To determine if a [=tool definition=] |tool| registered by a {{Document}} |document| <dfn
+lt="is exposed to the browser agent">is exposed to the browser agent</dfn>, run these steps:
+
+1. If |tool|'s [=tool definition/natural language properties=] is null, then return false.
+
+1. If |document| is not [=allowed to use=] the "{{tool-composition}}" feature, then return false.
+
+   Note: The "{{tool-composition}}" feature lets an embedder choose which of its descendants' tools
+   are composed with its own tools and content. Like other [=policy-controlled features=], it also
+   applies to the top-level {{Document}}, so a page can keep its own tools from the [=browser
+   agent=] with <code>Permissions-Policy: tool-composition=()</code>.
+
+1. Return true.
+
+</div>
 
 <h3 id="observations">Page observations</h3>
 
@@ -2603,8 +2638,8 @@ steps:
 
    1. Let |tools| be the [=list=] of [=tool definitions=] in |document|'s [=Document/associated
       ToolManager|associated <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool
-      manager/tool map=]'s [=map/values=] whose [=tool definition/natural language properties=] is
-      non-null.
+      manager/tool map=]'s [=map/values=] for which, given |document|, the [=tool definition=]
+      [=is exposed to the browser agent=].
 
       Note: Although these steps run on the [=AI agent queue=] [=in parallel=] with each
       {{Document}}'s [=relevant agent=]'s [=agent/event loop=], implementations synchronize
@@ -3118,6 +3153,28 @@ await window.toolManager.registerTool(
 );
 ```
 
+<h5 id="browser-agent-cross-origin-composition">Composing Cross-Origin Tools for the Browser Agent</h5>
+
+The [=browser agent=] acts on a page as a whole, so the tools of an embedded cross-origin
+{{Document}} are composed with the tools and content of its ancestors. This is a separate trust
+decision from exposing tools to other {{Document}}s with
+{{ToolManagerRegisterToolOptions/exposedTo}}, so it is controlled separately (see
+[[#browser-agent-exposure]]):
+
+<ol>
+  <li>
+    <strong>Embedder Delegation via Permissions Policy (<code>allow="tool-composition"</code>)</strong>:
+    The "{{tool-composition}}" [=policy-controlled feature=] has a [=policy-controlled feature/default
+    allowlist=] of <code>[=default allowlist/'self'=]</code>. So the tools of a cross-origin
+    <{iframe}> are only exposed to the [=browser agent=] if the embedder delegates the feature, for
+    example with <code>&lt;iframe allow="tool-composition"&gt;</code>. This lets a page keep the tools
+    of ads, widgets, or other third-party content from representing the page's capabilities.
+  </li>
+</ol>
+
+Issue(#389): Let an embedded {{Document}} choose which cross-origin ancestors its tools can be
+composed under.
+
 <h5 id="same-origin-residual-risks">Residual Risks</h5>
 
 Even when cross-origin access is governed by the mechanisms above, two categories of residual risk
@@ -3154,6 +3211,26 @@ tools in private browsing) may inadvertently leak information across this bounda
 respective private browsing modes are safely exposed to [=agents=] and that these agents have the ability to responsibly handle private browsing information.
 
 <h3 id="mitigations">Mitigations</h3>
+
+<h4 id="mitigation-disable-permissions-policy">Limiting Exposure to the Browser Agent with Permissions Policy</h4>
+
+**What:** Limit the tools that the [=browser agent=] can use to those of the page and of the
+subframes whose tools are intended to be composed with it.
+
+**Threats addressed:** Tools registered by embedded third-party content, or by documents that
+are reached via injection vulnerabilities or compromised dependencies, being used by the
+[=browser agent=] on behalf of the page.
+
+**How:** Site authors should deliver a <code>Permissions-Policy</code> response header that lists
+the origins of the subframes whose tools should be allowed, for example
+<code>Permissions-Policy: tool-composition=(self "https://widget.example.org")</code>, and delegate
+the "{{tool-composition}}" [=policy-controlled feature=] to those subframes with
+<code>&lt;iframe allow="tool-composition"&gt;</code>. {{Document}}s from origins that are not
+listed are not [=allowed to use=] the feature, even if an <{iframe}>'s <{iframe/allow}> attribute
+delegates it (for example, in markup injected into the page), so their tools are not exposed to
+the [=browser agent=]; see [[#browser-agent-exposure]]. This does not stop documents from
+registering tools, or from exposing them to other documents with
+{{ToolManagerRegisterToolOptions/exposedTo}}.
 
 <h4 id="mitigation-restrict-input-lengths">Restricting maximum input lengths</h4>
 
