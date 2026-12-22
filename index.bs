@@ -1902,8 +1902,7 @@ are:
          1. Let |realm| be |callerDocument|'s [=relevant realm=].
 
          1. If |error| is [=tool execution error/tool rejected=], then [=reject=] |promise| with
-            the result of [=creating a ToolExecutionError=] given
-            |rejection| in |realm|.
+            the result of [=creating a ToolExecutionError=] given |rejection| in |realm|.
 
          1. Otherwise, [=reject=] |promise| with a [=new=] {{DOMException}} created in |realm|
             whose name is |error|'s [=tool execution error/corresponding exception name=].
