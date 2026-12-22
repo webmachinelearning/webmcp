@@ -720,8 +720,11 @@ internal value=] |uuid|, run these steps:
 
        1. If |v| is undefined, then set |v| to null.
 
-          Note: JSON can't represent undefined, so without this, a tool whose
-          {{ToolManagerTool/execute}} callback returns nothing would fail.
+          Note: Without this, a tool whose {{ToolManagerTool/execute}} callback returns nothing
+          would fail: JSON can't represent undefined, so [=serializing a JavaScript value to a JSON
+          string=] would throw a {{TypeError}} below, and the caller's promise would reject with an
+          "{{OperationError}}" {{DOMException}}, as for any [=tool execution error/unserializable
+          result=].
 
        1. Let |serializedResult| be null.
 
