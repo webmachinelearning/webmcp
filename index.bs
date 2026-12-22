@@ -753,11 +753,11 @@ internal value=] |uuid|, run these steps:
 
        1. [=map/Remove=] |localExecutions|[|uuid|].
 
-       1. Let |rejection| be the result of [=capture a tool rejection|capturing a tool rejection=] given |r|.
+       1. Let |rejection| be the result of [=capturing a tool rejection=] given |r|.
 
        1. If |targetDocument| is not [=Document/fully active=], then abort these steps.
 
-          Note: [=capture a tool rejection|Capturing a tool rejection=] runs script, like
+          Note: [=Capturing a tool rejection=] runs script, like
           serializing a result does, and the same reasoning applies: <a
           href=#target-destroyed-cleanup>this specification's unloading document cleanup
           steps</a> settle the caller's {{Tool/execute()}} promise.
@@ -1901,7 +1901,7 @@ are:
          1. Let |realm| be |callerDocument|'s [=relevant realm=].
 
          1. If |error| is [=tool execution error/tool rejected=], then [=reject=] |promise| with
-            the result of [=create a ToolExecutionError|creating a ToolExecutionError=] given
+            the result of [=creating a ToolExecutionError=] given
             |rejection| in |realm|.
 
          1. Otherwise, [=reject=] |promise| with a [=new=] {{DOMException}} created in |realm|
@@ -2021,7 +2021,7 @@ Their [=serialization steps=], given |value| and |serialized|, are:
 1. Set |serialized|.\[[Cause]] to ? [=sub-serialization=] of |value|'s
    [=ToolExecutionError/cause=].
 
-   Note: Unlike when [=capture a tool rejection|capturing a tool rejection=], this serializes any
+   Note: Unlike when [=capturing a tool rejection=], this serializes any
    {{Error}}'s `stack` as [$StructuredSerializeInternal$] suggests. The
    {{ToolExecutionError/cause}} arrived without stacks, so any that are present were set, or
    belong to {{Error}}s that were added, by script in the realm that holds the
