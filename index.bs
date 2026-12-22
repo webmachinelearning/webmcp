@@ -644,9 +644,25 @@ internal value=] |uuid|, run these steps:
 
        1. [=map/Remove=] |localExecutions|[|uuid|].
 
-       1. Let |serializedResult| be the result of [=serializing a JavaScript value to a JSON
-          string=] given |v|. If this throws an exception, then run |completionSteps| given null
-          and [=tool execution error/unserializable result=], and abort these steps.
+       1. Let |serializedResult| be null.
+
+       1. Let |serializationError| be null.
+
+       1. Set |serializedResult| to the result of [=serializing a JavaScript value to a JSON
+          string=] given |v|. If this throws an exception, then set |serializationError| to
+          [=tool execution error/unserializable result=].
+
+       1. If |targetDocument| is not [=Document/fully active=], then abort these steps.
+
+          Note: Serializing |v| runs script, such as a getter or a `toJSON()` method, which can
+          make |targetDocument| not [=Document/fully active=], for example by removing its
+          <{iframe}>. <a href=#target-destroyed-cleanup>This specification's unloading document
+          cleanup steps</a> then settle the caller's {{Tool/execute()}} promise with [=tool
+          execution error/target document unloaded=], so the result, or the failure to serialize
+          it, is dropped rather than racing them.
+
+       1. If |serializationError| is not null, then run |completionSteps| given null and
+          |serializationError|, and abort these steps.
 
        1. Run |completionSteps| given |serializedResult| and null.
 
