@@ -674,8 +674,8 @@ internal value=] |uuid|, run these steps:
 1. [=Assert=]: these steps are running on |targetDocument|'s [=relevant agent=]'s [=agent/event
    loop=].
 
-1. Let |inputObject| be the result of [=parse a JSON string to a JavaScript value=], in
-   |targetDocument|'s [=relevant realm=], given |inputArguments|.
+1. Let |inputObject| be the result of [=parse a JSON string to a JavaScript value=], in |tool|'s
+   {{ToolManagerTool/execute}}'s [=relevant realm=], given |inputArguments|.
 
 1. [=Assert=]: this did not throw an exception, and |inputObject| [=Object type|is an Object=].
 
@@ -1710,9 +1710,10 @@ Each {{Tool}} object has the following associated members:
      the schema described by the tool's {{Tool/inputSchema}}. If the argument is omitted, the tool
      receives an empty object.
 
-     If the tool's {{ToolManagerTool/execute}} callback returns nothing, the promise resolves with
-     null. If it returns a value that JSON can't represent, such as a function, the promise rejects
-     with an "{{OperationError}}" {{DOMException}}.
+     If the tool's {{ToolManagerTool/execute}} callback fulfills with undefined, e.g., by returning
+     nothing, the promise resolves with null. If its result can't be serialized to JSON (an [=tool
+     execution error/unserializable result=]), for example a function or an object containing a
+     BigInt, the promise rejects with an "{{OperationError}}" {{DOMException}}.
 </dl>
 
 <div algorithm>
