@@ -1702,7 +1702,7 @@ Each {{Tool}} object has the following associated members:
      serializing the result to JSON in the tool's document and parsing it back in this one, or
      rejects with a {{ToolExecutionError}} if the tool's {{ToolManagerTool/execute}} callback
      rejected (or threw); the {{ToolExecutionError}}'s {{DOMException/message}} and
-     {{ToolExecutionError/cause}} carry the tool's rejection reason. The promise rejects with other
+     {{ToolExecutionError/cause}} convey the tool's rejection reason. The promise rejects with other
      {{DOMException}}s when the tool could not be executed at all, for example a
      "{{NotFoundError}}" {{DOMException}} if the tool is no longer registered.
 
