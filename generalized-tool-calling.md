@@ -216,7 +216,9 @@ serialization](https://html.spec.whatwg.org/C#serializable-objects) protocol the
 transport objects across realms.
 
 We propose allowing non model-facing tools to support all structured-cloneable types as inputs and
-outputs, like `postMessage()`, and constraining only model-facing tools to JSON-serializable inputs
+outputs, like `postMessage()` (except values that can't leave their agent cluster, like
+`SharedArrayBuffer`, since a tool call never shares memory), and constraining only model-facing
+tools to JSON-serializable inputs
 and outputs. By default, tools use the rich serializable types as inputs/outputs, and we introduce a
 new dictionary on the tool definition to let the developer express a model-facing tool.
 
