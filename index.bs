@@ -355,19 +355,19 @@ To <dfn>capture a tool rejection</dfn> given a JavaScript value |reason|:
 
 1. If |reason| [=is an Object=], then:
 
-   1. Let |messageValue| be [$Completion$]([$Get$](|reason|, "<code>message</code>")).
+   1. Let |messageRecord| be [$Completion$]([$Get$](|reason|, "<code>message</code>")).
 
-   1. If |messageValue| is an [=abrupt completion=], then set |messageAccessFailed| to true.
+   1. If |messageRecord| is an [=abrupt completion=], then set |messageAccessFailed| to true.
 
-   1. Otherwise, if |messageValue|.\[[Value]] is not undefined, then set |messageSource| to
-      |messageValue|.\[[Value]].
+   1. Otherwise, if |messageRecord|.\[[Value]] is not undefined, then set |messageSource| to
+      |messageRecord|.\[[Value]].
 
 1. If |messageAccessFailed| is false, then:
 
-   1. Let |messageString| be [$Completion$]([$ToString$](|messageSource|)).
+   1. Let |stringRecord| be [$Completion$]([$ToString$](|messageSource|)).
 
-   1. If |messageString| is a [=normal completion=], then set |message| to
-      |messageString|.\[[Value]].
+   1. If |stringRecord| is a [=normal completion=], then set |message| to
+      |stringRecord|.\[[Value]].
 
    Note: This takes an {{Error}}'s or {{DOMException}}'s message, falling back to the string
    conversion of a non-object reason, like a string, or of an object without a message. Script
