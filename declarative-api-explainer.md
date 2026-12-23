@@ -210,7 +210,7 @@ WebMCP tools, and therefore if the `agentResponse` Promise passed to `SubmitEven
 must resolve to an object conforming to such schema.
 
 In-page agents can discover and run imperative tools with
-[`getTools()`](https://webmachinelearning.github.io/webmcp/#dom-modelcontext-gettools) and
+[`ToolSource`](https://webmachinelearning.github.io/webmcp/#tool-source-interface) and
 [`Tool#execute()`](https://webmachinelearning.github.io/webmcp/#dom-tool-execute). How
 *declarative* tools show up there is still TBD. Should they be invokable from that interface?
 Almost certainly, yes. But details are TBD.
