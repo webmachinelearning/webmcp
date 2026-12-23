@@ -1695,7 +1695,7 @@ constructor steps are:
 1. If |options|'s {{ToolSourceOptions/signal}} [=map/exists=] and is [=AbortSignal/aborted=], then
    set [=this=]'s [=ToolSource/observing=] to false and return.
 
-   Note: Such a {{ToolSource}} never lists any tools. Its {{ToolSource/source}} works as usual.
+   Note: Such a {{ToolSource}} never lists any tools.
 
 1. Set [=this=]'s [=ToolSource/observing=] to true.
 
