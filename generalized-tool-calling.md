@@ -328,7 +328,8 @@ rejects with a value that contains only what the caller should see, as it would 
 one, so a tool cannot make `tool.execute()` reject with something that looks like a failure the
 browser produced (`NotFoundError`, `AbortError`, ...). That is the only distinction the wrapper
 draws: `e instanceof ToolExecutionError` means "the tool said no, and here is why", which is what an
-agent should feed back to the model; anything else means the tool never ran to completion.
+agent should feed back to the model; anything else is an error produced by the
+platform.
 
 `ToolExecutionError` is itself serializable, like `DOMException`, and its `cause` comes along when
 it is cloned. So errors chain through nested tool calls: a tool that calls another tool and rejects
