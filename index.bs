@@ -103,6 +103,7 @@ spec: html; urlPrefix: https://html.spec.whatwg.org/C
     for: browsing context
       text: active window
     text: make active; url: make-active
+    text: mark a document as destroyed; url: mark-a-document-as-destroyed
   type: abstract-op
     text: StructuredSerializeInternal; url: structuredserializeinternal
 spec: SECURE-CONTEXTS; urlPrefix: https://w3c.github.io/webappsec-secure-contexts/
@@ -627,13 +628,16 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
 
 1. Let |toolDefinitions| be an empty [=list=].
 
-1. If |document| is [=Document/fully active=], then set |toolDefinitions| to |document|'s
-   [=Document/associated ToolManager|associated <code>ToolManager</code>=]'s [=ToolManager/internal
-   context=]'s [=tool manager/tool map=]'s [=map/values=].
+1. If |document| is [=Document/fully active=] and has not been [=mark a document as
+   destroyed|marked as destroyed=], then set |toolDefinitions| to |document|'s [=Document/associated
+   ToolManager|associated <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool
+   manager/tool map=]'s [=map/values=].
 
-   Note: |document| is not [=Document/fully active=] once |browsingContext| has been discarded.
-   While it is being unloaded for a navigation, it still is, and its tools are still listed; the
-   next {{Document}} of |browsingContext| being [=make active|made active=] is what replaces them.
+   Note: While |document| is being unloaded for a navigation, its tools are still listed; the next
+   {{Document}} of |browsingContext| being [=make active|made active=] is what replaces them. When
+   |browsingContext| is discarded instead, |document| is [=mark a document as destroyed|marked as
+   destroyed=] before anything is enqueued for it, so these steps list nothing even if they run
+   before the destruction completes.
 
 1. [=set/For each=] |registration| of |browsingContext|'s [=browsing context/tool source
    registration set=]:
