@@ -412,6 +412,28 @@ To <dfn>capture a tool rejection</dfn> given a JavaScript value |reason|:
 
 </div>
 
+<h3 id="parallel-queue">The WebMCP parallel queue</h3>
+
+The [=user agent=] has a <dfn>WebMCP parallel queue</dfn>, which is the result of [=starting a new
+parallel queue=].
+
+<div class=note>
+ <p>Steps that run [=in parallel=] have no defined order relative to each other. Steps
+ [=parallel queue/enqueue steps|enqueued=] on the [=WebMCP parallel queue=] run one at a time, in
+ the order they were enqueued. This specification uses it for the work that happens outside of any
+ {{Document}}'s [=event loop=] and whose order matters: reading the tools of other documents,
+ notifying documents when tools change, and tracking tool executions.</p>
+
+ <p>This simulates the single, authoritative "browser process" that most modern browsers implement,
+ which each {{Document}}'s process reaches asynchronously via some inter-process communication
+ mechanism, and which handles what it receives one message at a time.</p>
+
+ <p>Steps on this queue read state that is modified on a {{Document}}'s [=event loop=], such as its
+ [=tool manager/tool map=]. Implementations generally synchronize those reads, for example by
+ replicating each modification in the browser process, so that partial updates are never
+ observed.</p>
+</div>
+
 <h3 id="pending-tool-executions">Pending tool executions</h3>
 
 A <dfn>pending tool execution</dfn> is a [=struct=] with the following [=struct/items=]:
@@ -429,22 +451,21 @@ A <dfn>pending tool execution</dfn> is a [=struct=] with the following [=struct/
   : <dfn>completion steps</dfn>
   :: an algorithm that takes a [=serialized tool value=]-or-null, a [=tool execution
      error=]-or-null, and a [=tool rejection=]-or-null.
+
+     Note: These steps are only run on the [=WebMCP parallel queue=].
 </dl>
 
 A [=traversable navigable=] has a <dfn for="traversable navigable">pending tool executions
 map</dfn>, which is a [=map=] whose keys are [=unique internal values=] and whose values are
 [=pending tool execution=] [=structs=]. It is initially empty.
 
-Note: This map is only ever mutated from steps [=in parallel=]. This simulates the single,
-authoritative "browser process" that most modern browsers implement, where execution tracking sits
-outside any individual Document process's event loop, and is accessed asynchronously via some
-inter-process communication mechanism.
+Note: This map is only ever accessed from steps running on the [=WebMCP parallel queue=].
 
 <div algorithm>
 To <dfn>cancel a pending tool execution</dfn> given a [=traversable navigable=] |traversable| and a
 [=unique internal value=] |uuid|:
 
-1. [=Assert=]: these steps are running [=in parallel=].
+1. [=Assert=]: these steps are running on the [=WebMCP parallel queue=].
 
 1. If |traversable|'s [=traversable navigable/pending tool executions map=][|uuid|] does not
    [=map/exist=], then return.
@@ -498,7 +519,7 @@ follows:
 
 1. Let |traversable| be |document|'s [=node navigable=]'s [=navigable/traversable navigable=].
 
-1. Run the following steps [=in parallel=]:
+1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
    1. Let |executionsToRemove| be an empty [=list=].
 
@@ -540,7 +561,7 @@ follows:
 To <dfn>notify documents of a tool change</dfn> given a {{Document}} |tool owner| and a [=list=] of
 [=origins=] |exposed origins|, run these steps:
 
-1. [=Assert=]: these steps are running [=in parallel=].
+1. [=Assert=]: these steps are running on the [=WebMCP parallel queue=].
 
 1. Let |navigablesToNotify| be |tool owner|'s [=node navigable=]'s [=navigable/traversable
    navigable=]'s [=navigable/active document=]'s [=Document/inclusive descendant navigables=].
@@ -634,13 +655,14 @@ ignore>error</var>, and a [=tool rejection=]-or-null <var ignore>rejection</var>
 1. Let |toolMap| be |targetDocument|'s [=Document/associated ToolManager|associated
    <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool manager/tool map=].
 
-1. If |toolMap|[|toolId|] does not [=map/exist=], then run |completionSteps| given null, [=tool
-   execution error/tool not found=], and null, and abort these steps.
+1. If |toolMap|[|toolId|] does not [=map/exist=], then [=parallel queue/enqueue steps=] on the
+   [=WebMCP parallel queue=] to run |completionSteps| given null, [=tool execution error/tool not
+   found=], and null, and abort these steps.
 
    <div class=note>
     <p>This protects against a race between tool unregistration and execution: the tool might have
-    been unregistered after {{Tool/execute()}} checked for its existence [=in
-    parallel=], but before these steps run.</p>
+    been unregistered after {{Tool/execute()}} checked for its existence on the [=WebMCP parallel
+    queue=], but before these steps run.</p>
 
     <p>Because tools are looked up by |toolId| rather than by name, this also protects against the
     tool being unregistered and quickly re-registered under the same name. The re-registered tool
@@ -713,8 +735,9 @@ To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a
    1. Let |deserializeResult| be [$Completion$]([$StructuredDeserialize$](|input|, |tool|'s
       {{ToolManagerTool/execute}}'s [=relevant realm=])).
 
-   1. If |deserializeResult| is an [=abrupt completion=], then run |completionSteps| given null,
-      [=tool execution error/undeserializable input=], and null, and return.
+   1. If |deserializeResult| is an [=abrupt completion=], then [=parallel queue/enqueue steps=] on
+      the [=WebMCP parallel queue=] to run |completionSteps| given null, [=tool execution
+      error/undeserializable input=], and null, and return.
 
       Note: Deserialization can fail if, for example, |input| contains a platform object whose
       interface is not exposed in |tool|'s {{ToolManagerTool/execute}}'s [=relevant realm=], a
@@ -803,10 +826,12 @@ To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a
           execution error/target document unloaded=], so the result, or the failure to serialize
           it, is dropped rather than racing them.
 
-       1. If |serializationError| is not null, then run |completionSteps| given null,
-          |serializationError|, and null, and abort these steps.
+       1. If |serializationError| is not null, then [=parallel queue/enqueue steps=] on the
+          [=WebMCP parallel queue=] to run |completionSteps| given null, |serializationError|, and
+          null, and abort these steps.
 
-       1. Run |completionSteps| given |serializedResult|, null, and null.
+       1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to run |completionSteps|
+          given |serializedResult|, null, and null.
 
    - If |toolPromise| was rejected with reason |r|, then:
 
@@ -828,7 +853,8 @@ To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a
           same reasoning applies: <a href=#target-destroyed-cleanup>this specification's unloading
           document cleanup steps</a> settle the caller's {{Tool/execute()}} promise.
 
-       1. Run |completionSteps| given null, [=tool execution error/tool rejected=], and |rejection|.
+       1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to run |completionSteps|
+          given null, [=tool execution error/tool rejected=], and |rejection|.
 
 1. [=Fire an event=] named {{ToolManager/toolactivated}} at |targetDocument|'s [=Document/associated
    ToolManager|associated <code>ToolManager</code>=], using {{ToolActivatedEvent}}, with its
@@ -873,8 +899,8 @@ a [=unique internal value=] |tool id|, run these steps:
    <{iframe}> was removed. In that case, |targetDocument| has no [=node navigable=] from which to
    find other documents to notify.
 
-1. [=In parallel=], [=notify documents of a tool change=] given |targetDocument| and |exposed
-   origins|.
+1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=notify documents of a
+   tool change=] given |targetDocument| and |exposed origins|.
 
 </div>
 
@@ -1209,7 +1235,7 @@ are:
 
 1. Set |tool map|[|tool id|] to |tool definition|.
 
-1. Run the following steps [=in parallel=]:
+1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
    1. [=Notify documents of a tool change=] given |tool owner| and |exposed origins|.
 
@@ -1260,6 +1286,9 @@ The <dfn method for=ToolManager>waitForToolsUntil(<var>promise</var>)</dfn> meth
    Note: This ensures that a promise which never settles doesn't keep the {{Document}} in the not
    ready state indefinitely. User agents are encouraged to warn developers (e.g., via the console)
    when a call's timeout elapses before its promise settles.
+
+   Note: These steps run [=in parallel=], rather than on the [=WebMCP parallel queue=], because they
+   wait: on the queue, they would hold up every step enqueued after them.
 
 </div>
 
@@ -1515,7 +1544,7 @@ The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps
 
 1. Let |promise| be [=a new promise=] created in |realm|.
 
-1. Run the following steps [=in parallel=]:
+1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
    1. Let |discoveredTools| be an empty [=list=].
 
@@ -1942,9 +1971,14 @@ are:
 
       1. [=Reject=] |promise| with |signal|'s [=AbortSignal/abort reason=].
 
-      1. [=In parallel=], [=cancel a pending tool execution=] given |traversable| and |uuid|.
+      1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=cancel a pending
+         tool execution=] given |traversable| and |uuid|.
 
-1. Run the following steps [=in parallel=]:
+         Note: |signal| can only be aborted after this method returns, so these steps always run
+         after the steps that this method enqueues below. If those steps created a [=pending tool
+         execution=] for |uuid|, it is there to be cancelled.
+
+1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
    1. If |targetDocument|'s [=node navigable=]'s [=navigable/traversable navigable=] is not
       |callerDocument|'s [=node navigable=]'s [=navigable/traversable navigable=], then [=queue a
@@ -1997,7 +2031,9 @@ are:
 
    1. Let |completionSteps| be an algorithm that takes a [=serialized tool value=]-or-null
       |result|, a [=tool execution error=]-or-null |error|, and a [=tool rejection=]-or-null
-      |rejection|, and runs the following steps [=in parallel=]:
+      |rejection|, and runs the following steps:
+
+      1. [=Assert=]: these steps are running on the [=WebMCP parallel queue=].
 
       1. [=Assert=]: exactly one of |result| and |error| is null.
 
