@@ -62,7 +62,7 @@ Yes, origin-supplied tools can influence the user agent's UI in the following wa
 
 - A tool's [`title`](https://webmachinelearning.github.io/webmcp/#dom-naturallanguageproperties-title) is displayed by the user agent when referencing the tool in its UI.
 - Tool responses (the return value of [`execute`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagertool-execute)) may be shown in, or influence, the user agent's UI.
-- [Tool annotations](https://webmachinelearning.github.io/webmcp/#dictdef-toolannotations) can indirectly influence how an agent presents a tool invocation (e.g., a `readOnlyHint` may cause the agent to skip a confirmation step).
+- [Tool annotations](https://webmachinelearning.github.io/webmcp/#dictdef-toolannotations) can indirectly influence how an agent presents a tool invocation (e.g., an `effectHint` of `"none"` may cause the agent to skip a confirmation step).
 
 There is also discussion of `requestUserInput` in [Issue #165](https://github.com/webmachinelearning/webmcp/issues/165).
 
