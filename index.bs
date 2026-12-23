@@ -105,6 +105,7 @@ spec: html; urlPrefix: https://html.spec.whatwg.org/C
       text: top-level browsing context; url: bc-tlbc
     for: top-level browsing context
       text: group; url: tlbc-group
+    text: make active; url: make-active
   type: abstract-op
     text: StructuredSerializeInternal; url: structuredserializeinternal
 spec: SECURE-CONTEXTS; urlPrefix: https://w3c.github.io/webappsec-secure-contexts/
@@ -548,8 +549,11 @@ follows:
 
 1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
-   1. [=Update the tool sources of a browsing context=] given |group|, |browsingContext|, and
-      |document|.
+   1. [=Update the tool sources of a browsing context=] given |group| and |browsingContext|.
+
+      Note: This matters when |browsingContext| is being discarded, so that the {{ToolSource}}s
+      tracking it stop listing |document|'s tools. When |document| is instead replaced by a
+      navigation, the next {{Document}} being [=make active|made active=] does that.
 
    1. Let |executionsToRemove| be an empty [=list=].
 
@@ -625,8 +629,7 @@ set</dfn>, which is a [=set=] of [=tool source registrations=]. It is initially 
 
 <div algorithm>
 To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing context group=]
-|group|, a [=browsing context=] |browsingContext|, and an optional {{Document}}-or-null
-|unloadingDocument| (default null), run these steps:
+|group| and a [=browsing context=] |browsingContext|, run these steps:
 
 1. [=Assert=]: these steps are running on the [=WebMCP parallel queue=].
 
@@ -641,12 +644,12 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
 
    1. Let |definitions| be an empty [=list=].
 
-   1. If |document| is not |unloadingDocument| and |document| is [=Document/fully active=], then:
+   1. If |document| is [=Document/fully active=], then:
 
-      Note: |document| is |unloadingDocument| while it is being unloaded or destroyed, before the
-      next {{Document}} of |browsingContext|, if any, has been made its [=browsing context/active
-      window=]'s. Its tools are not listed, so that a {{ToolSource}} doesn't keep listing the tools
-      of a {{Document}} that is going away.
+      Note: |document| is not [=Document/fully active=] once |browsingContext| has been discarded.
+      While it is being unloaded for a navigation, it still is, and its tools are still listed; the
+      next {{Document}} of |browsingContext| being [=make active|made active=] is what replaces
+      them.
 
       1. Let |ownerOrigin| be |document|'s [=Document/origin=].
 
@@ -672,26 +675,22 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
 
 <hr>
 
-<div algorithm="reactivate-a-document-monkeypatch">
-<p class="XXX">This specification monkeypatches HTML's [=Document/reactivate=] algorithm, given a
-{{Document}} |document|, by adding the following step as its last step:</p>
+<div algorithm="make-active-monkeypatch">
+<p class="XXX">This specification monkeypatches HTML's [=make active=] algorithm, given a
+{{Document}} |document|, by adding the following steps at its end:</p>
 
-1. [=list/For each=] |navigable| of |document|'s [=Document/inclusive descendant navigables=]:
+1. Let |browsingContext| be |document|'s [=Document/browsing context=].
 
-   1. Let |browsingContext| be |navigable|'s [=navigable/active browsing context=].
+1. Let |group| be |browsingContext|'s [=browsing context/top-level browsing context=]'s
+   [=top-level browsing context/group=].
 
-   1. Let |group| be |browsingContext|'s [=browsing context/top-level browsing context=]'s
-      [=top-level browsing context/group=].
+1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=update the tool sources
+   of a browsing context=] given |group| and |browsingContext|.
 
-   1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=update the tool
-      sources of a browsing context=] given |group| and |browsingContext|.
-
-Note: A {{Document}} restored from the back/forward cache still has the tools it registered,
-but the {{ToolSource}}s tracking its [=browsing context=] saw them go away when it was unloaded, and
-nothing else lists them again.
-
-Issue: A prerendered {{Document}} can register tools before it is activated. Its activation needs
-the same step.
+Note: This is what tells the {{ToolSource}}s tracking |browsingContext| that it has a new
+{{Document}}, whose tools replace the previous one's: a new {{Document}} has no tools yet, while a
+{{Document}} restored from the back/forward cache, or a prerendered {{Document}} that is activated,
+can already have some.
 
 </div>
 
