@@ -245,6 +245,12 @@ A <dfn>tool definition</dfn> is a [=struct=] with the following [=struct/items=]
 
   : <dfn>exposed origins</dfn>
   :: a [=list=] of [=origins=], initially [=list/empty=].
+
+  : <dfn>composition under ancestors</dfn>
+  :: either "<code>any</code>" or a [=list=] of [=origins=], initially [=list/empty=].
+
+     Note: This controls which ancestors the tool's {{Document}} can have for the tool to be
+     exposed to the [=browser agent=]; see [[#browser-agent-exposure]].
 </dl>
 
 A <dfn>natural language properties</dfn> is a [=struct=] with the following [=struct/items=]:
@@ -1054,10 +1060,9 @@ Note: Although [=Document/tools ready=] is modified on the {{Document}}'s [=rele
 synchronize updates to [=Document/tools ready=] (for example, via inter-process communication to the
 browser process) ordered with updates to [=tool manager/tool map=].
 
-Issue(#328): [=Document/tools ready=] should be false when the {{Document}} is created, unless the
-{{Document}} is not [=allowed to use=] the "{{tools}}" feature. This gives authors an opportunity to
-use {{ToolManager/waitForToolsUntil()}} until a deterministic {{Document}} lifecycle point. The
-exact lifecycle point still needs to be resolved.
+Issue(#328): [=Document/tools ready=] should be false when the {{Document}} is created. This gives
+authors an opportunity to use {{ToolManager/waitForToolsUntil()}} until a deterministic
+{{Document}} lifecycle point. The exact lifecycle point still needs to be resolved.
 
 <h3 id="window-extension">Extensions to {{Window}}</h3>
 
@@ -1160,9 +1165,6 @@ are:
 1. If |tool owner| is not [=Document/fully active=], then return [=a promise rejected with=] an
    "{{InvalidStateError}}" {{DOMException}}.
 
-1. If |tool owner| is not [=allowed to use=] the "{{tools}}" feature, then return [=a promise
-   rejected with=] a "{{NotAllowedError}}" {{DOMException}}.
-
 1. Let |tool map| be [=this=]'s [=ToolManager/internal context=]'s [=tool manager/tool map=].
 
 1. Let |tool name| be |tool|'s {{ToolManagerTool/name}}.
@@ -1257,6 +1259,22 @@ are:
 
    1. [=list/Append=] |parsedURL|'s [=url/origin=] to |exposed origins|.
 
+1. Let |composition under ancestors| be an empty [=list=] of [=origins=].
+
+1. If |options|'s {{ToolManagerRegisterToolOptions/compositionUnderAncestors}} is « "<code>*</code>"
+   », then set |composition under ancestors| to "<code>any</code>".
+
+1. Otherwise, [=list/for each=] |origin| of |options|'s
+   {{ToolManagerRegisterToolOptions/compositionUnderAncestors}}:
+
+   1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
+
+   1. If |parsedURL| is failure or its [=url/origin=] is not [$is origin potentially
+      trustworthy?|potentially trustworthy$], then return [=a promise rejected with=] a
+      "{{SecurityError}}" {{DOMException}}.
+
+   1. [=list/Append=] |parsedURL|'s [=url/origin=] to |composition under ancestors|.
+
 1. Let |promise| be [=a new promise=] created in [=this=]'s [=relevant realm=].
 
 1. Let |tool id| be a new [=unique internal value=].
@@ -1292,6 +1310,9 @@ are:
    : [=tool definition/exposed origins=]
    :: |exposed origins|
 
+   : [=tool definition/composition under ancestors=]
+   :: |composition under ancestors|
+
 1. Set |tool map|[|tool id|] to |tool definition|.
 
 1. Let |browsingContext| be |tool owner|'s [=Document/browsing context=].
@@ -1315,9 +1336,6 @@ The <dfn method for=ToolManager>waitForToolsUntil(<var>promise</var>)</dfn> meth
 
 1. If |document| is not [=Document/fully active=], then [=exception/throw=] an "{{InvalidStateError}}"
    {{DOMException}}.
-
-1. If |document| is not [=allowed to use=] the "{{tools}}" feature, then [=exception/throw=] a
-   "{{NotAllowedError}}" {{DOMException}}.
 
 1. Let |context| be [=this=]'s [=ToolManager/internal context=].
 
@@ -1484,6 +1502,7 @@ itself.
 <xmp class="idl">
 dictionary ToolManagerRegisterToolOptions {
   sequence<USVString> exposedTo = [];
+  sequence<USVString> compositionUnderAncestors = [];
   AbortSignal signal;
 };
 </xmp>
@@ -1492,6 +1511,13 @@ dictionary ToolManagerRegisterToolOptions {
   : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/exposedTo}}"]</code>
   :: An array of origins that control which documents this tool is exposed to. An empty list only
      exposes the tool to same-origin documents.
+
+  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/compositionUnderAncestors}}"]</code>
+  :: An array of origins that this document's ancestors can have for the tool to be exposed to the
+     [=browser agent=] together with the ancestors' tools and content; see
+     [[#browser-agent-exposure]]. Every ancestor needs to be same-origin with this document or have
+     an origin in the list. An empty list allows only same-origin ancestors, and a list with only
+     "<code>*</code>" allows ancestors of any origin.
 
   : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/signal}}"]</code>
   :: An {{AbortSignal}} that unregisters the tool when aborted.
@@ -2077,9 +2103,6 @@ are:
 1. If |callerDocument| is not [=Document/fully active=], then return [=a promise rejected with=]
    an "{{InvalidStateError}}" {{DOMException}}.
 
-1. If |callerDocument| is not [=allowed to use=] the "{{tools}}" feature, then return [=a promise
-   rejected with=] a "{{NotAllowedError}}" {{DOMException}}.
-
 1. Let |expectedTargetOrigin| be [=this=]'s [=Tool/origin=].
 
 1. If |expectedTargetOrigin| is an [=opaque origin=], then return [=a promise rejected with=] a
@@ -2523,9 +2546,16 @@ dictionary ToolCancelEventInit : EventInit {
 
 <h3 id="permissions-policy">Permissions policy integration</h3>
 
-Access to the APIs in this specification is gated behind the [=policy-controlled feature=] "<dfn
-permission>tools</dfn>", which has a [=policy-controlled feature/default allowlist=] of
+This specification defines a [=policy-controlled feature=] identified by the string "<dfn
+permission>tool-composition</dfn>". Its [=policy-controlled feature/default allowlist=] is
 <code>[=default allowlist/'self'=]</code>.
+
+The "{{tool-composition}}" feature controls whether the [=browser agent=] can use the tools
+registered by a {{Document}} together with the tools and content of other [=origins=] in the
+frame tree; see [[#browser-agent-exposure]]. It does not gate any of the APIs in this
+specification: whether tools are exposed to other {{Document}}s is
+controlled by {{ToolManagerRegisterToolOptions/exposedTo}} and
+{{ToolSourceOptions/fromOrigins}}.
 
 <h2 id="interaction-with-agents">Interaction with agents</h2>
 
@@ -2541,6 +2571,44 @@ queued on its <dfn>AI agent queue</dfn>, which is the result of [=starting a new
 Conversely, steps queued *from* the [=browser agent=] onto the [=event loop=] of a given
 {{Document}} (i.e., the "main thread" where JavaScript runs) are queued on its [=relevant global
 object=]'s <dfn noexport>webmcp task source</dfn>.
+
+<h3 id="browser-agent-exposure">Exposure to the browser agent</h3>
+
+A [=user agent=] must not expose a [=tool definition=] to its [=browser agent=], for example in an
+[=observation=], unless the [=tool definition=] [=is exposed to the browser agent=].
+
+<div algorithm>
+To determine if a [=tool definition=] |tool| registered by a {{Document}} |document| <dfn
+lt="is exposed to the browser agent">is exposed to the browser agent</dfn>, run these steps:
+
+1. If |tool|'s [=tool definition/natural language properties=] is null, then return false.
+
+1. If |document| is not [=allowed to use=] the "{{tool-composition}}" feature, then return false.
+
+   Note: The "{{tool-composition}}" feature lets an embedder choose which of its descendants' tools
+   are composed with its own tools and content. Like other [=policy-controlled features=], it also
+   applies to the top-level {{Document}}, so a page can keep its own tools from the [=browser
+   agent=] with <code>Permissions-Policy: tool-composition=()</code>. This is not the purpose of the
+   policy, and is done only for consistency. Keeping specific tools from the [=browser agent=] is a
+   separate feature under consideration in
+   [Issue #406](https://github.com/webmachinelearning/webmcp/issues/406).
+
+1. If |tool|'s [=tool definition/composition under ancestors=] is "<code>any</code>", then return
+   true.
+
+1. [=list/For each=] [=navigable=] |ancestor| of |document|'s [=Document/ancestor navigables=]:
+
+   1. Let |ancestorOrigin| be |ancestor|'s [=navigable/active document=]'s [=Document/origin=].
+
+   1. If |ancestorOrigin| is [=same origin=] with |document|'s [=Document/origin=], then
+      [=iteration/continue=].
+
+   1. If |tool|'s [=tool definition/composition under ancestors=] does not [=list/contain=] an
+      [=origin=] that is [=same origin=] with |ancestorOrigin|, then return false.
+
+1. Return true.
+
+</div>
 
 <h3 id="observations">Page observations</h3>
 
@@ -2619,8 +2687,8 @@ steps:
 
    1. Let |tools| be the [=list=] of [=tool definitions=] in |document|'s [=Document/associated
       ToolManager|associated <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool
-      manager/tool map=]'s [=map/values=] whose [=tool definition/natural language properties=] is
-      non-null.
+      manager/tool map=]'s [=map/values=] for which, given |document|, the [=tool definition=]
+      [=is exposed to the browser agent=].
 
       Note: Although these steps run on the [=AI agent queue=] [=in parallel=] with each
       {{Document}}'s [=relevant agent=]'s [=agent/event loop=], implementations synchronize
@@ -3075,17 +3143,9 @@ operations or extract sensitive state from another [=origin=].
 By default, WebMCP enforces strict [=same origin=] isolation: a tool registered via
 <code>window.{{Window/toolManager}}.{{ToolManager/registerTool()}}</code> is only visible to and
 executable by {{Document}}s that are [=same origin=] with the registering {{Document}} (tool owner). Cross-origin {{Document}}s cannot discover, observe
-changes to, or execute a tool unless three independent access-control gates are satisfied:
+changes to, or execute a tool unless two independent access-control gates are satisfied:
 
 <ol>
-  <li>
-    <strong>Embedder Delegation via Permissions Policy (<code>allow="tools"</code>)</strong>: Access
-    to {{ToolManager/registerTool()}} and {{Tool/execute()}} is gated behind the "{{tools}}"
-    [=policy-controlled feature=], whose [=policy-controlled feature/default allowlist=] is
-    <code>[=default allowlist/'self'=]</code>. Consequently, a cross-origin <{iframe}> cannot
-    register or expose tools unless the embedding {{Document}} explicitly delegates the
-    "{{tools}}" feature to the subframe via <code>&lt;iframe allow="tools"&gt;</code>.
-  </li>
   <li>
     <strong>Tool Provider Opt-In ({{ToolManagerRegisterToolOptions/exposedTo}})</strong>: A
     {{Document}} registering a tool must explicitly opt in to cross-origin exposure by specifying
@@ -3099,11 +3159,11 @@ changes to, or execute a tool unless three independent access-control gates are 
   </li>
   <li>
     <strong>Tool Consumer Opt-In ({{ToolSourceOptions/fromOrigins}})</strong>: Even when an
-    embedded cross-origin {{Document}} has been delegated <code>allow="tools"</code> and has exposed
-    a tool to its parent [=origin=] via {{ToolManagerRegisterToolOptions/exposedTo}}, a
-    {{ToolSource}} only lists tools from [=same origin=] {{Document}}s by default. To discover tools
-    from a cross-origin {{Document}}, the calling {{Document}} must also explicitly list the target
-    [=origin=] in {{ToolSourceOptions/fromOrigins}}.
+    embedded cross-origin {{Document}} has exposed a tool to its parent [=origin=] via
+    {{ToolManagerRegisterToolOptions/exposedTo}}, a {{ToolSource}} only lists tools from [=same
+    origin=] {{Document}}s by default. To discover tools from a cross-origin {{Document}}, the
+    calling {{Document}} must also explicitly list the target [=origin=] in
+    {{ToolSourceOptions/fromOrigins}}.
   </li>
 </ol>
 
@@ -3118,9 +3178,8 @@ third-party <{iframe}> could unilaterally expose tools with deceptive names or p
 descriptions ([[#metadata-description-attacks]]) into the parent page's {{ToolSource}}s.
 
 ```js
-// 1. Parent document (https://app.example.com) explicitly delegates the "tools"
-//    feature to the embedded widget (<iframe src="https://widget.example.org" allow="tools">)
-//    and explicitly requests tools from that origin via `fromOrigins`:
+// 1. Parent document (https://app.example.com) explicitly requests tools from the
+//    embedded widget's origin via `fromOrigins`:
 const toolSource = new ToolSource(iframe.contentWindow, {
   fromOrigins: ["https://widget.example.org"]
 });
@@ -3139,6 +3198,53 @@ await window.toolManager.registerTool(
   },
   {
     exposedTo: ["https://app.example.com"]
+  }
+);
+```
+
+<h5 id="browser-agent-cross-origin-composition">Composing Cross-Origin Tools for the Browser Agent</h5>
+
+The [=browser agent=] acts on a page as a whole, so the tools of an embedded cross-origin
+{{Document}} are composed with the tools and content of its ancestors. This is a separate trust
+decision from exposing tools to other {{Document}}s with
+{{ToolManagerRegisterToolOptions/exposedTo}}, so it also requires opt-in from both sides (see
+[[#browser-agent-exposure]]):
+
+<ol>
+  <li>
+    <strong>Embedder Delegation via Permissions Policy (<code>allow="tool-composition"</code>)</strong>:
+    The "{{tool-composition}}" [=policy-controlled feature=] has a [=policy-controlled feature/default
+    allowlist=] of <code>[=default allowlist/'self'=]</code>. So the tools of a cross-origin
+    <{iframe}> are only exposed to the [=browser agent=] if the embedder delegates the feature, for
+    example with <code>&lt;iframe allow="tool-composition"&gt;</code>. This lets a page keep the tools
+    of ads, widgets, or other third-party content from representing the page's capabilities.
+  </li>
+  <li>
+    <strong>Embedded Document Opt-In
+    ({{ToolManagerRegisterToolOptions/compositionUnderAncestors}})</strong>: Embedding is allowed by
+    default, unless a {{Document}} opts out (for example with the CSP
+    <code>frame-ancestors</code> directive). Without its own opt-in, a {{Document}} embedded by an
+    attacker's page could have its tools used by the [=browser agent=] alongside attacker-controlled
+    content. So a tool is only exposed to the [=browser agent=] if every ancestor is [=same origin=]
+    with the tool's {{Document}} or is listed in the tool's
+    {{ToolManagerRegisterToolOptions/compositionUnderAncestors}}.
+  </li>
+</ol>
+
+```js
+// 1. Parent document (https://app.example.com) delegates the "tool-composition" feature:
+//    <iframe src="https://widget.example.org" allow="tool-composition">
+
+// 2. Child iframe (https://widget.example.org) allows its tool to be composed under
+//    the parent origin:
+await window.toolManager.registerTool(
+  {
+    name: "generate-chart",
+    naturalLanguageProperties: { /* ... */ },
+    execute: async ({ data }) => { /* ... */ }
+  },
+  {
+    compositionUnderAncestors: ["https://app.example.com"]
   }
 );
 ```
@@ -3180,18 +3286,52 @@ respective private browsing modes are safely exposed to [=agents=] and that thes
 
 <h3 id="mitigations">Mitigations</h3>
 
-<h4 id="mitigation-disable-permissions-policy">Disabling WebMCP with Permissions Policy</h4>
+<h4 id="mitigation-disable-permissions-policy">Limiting Exposure to the Browser Agent with Permissions Policy</h4>
 
-**What:** Disable access to WebMCP APIs in documents where WebMCP is not an intended capability.
+**What:** Limit the tools that the [=browser agent=] can use to those of the page and of the
+subframes whose tools are intended to be composed with it.
 
-**Threats addressed:** Unintended tool registration or invocation by scripts executing in those
-documents, including scripts introduced by injection vulnerabilities or compromised dependencies.
+**Threats addressed:** Tools registered by embedded third-party content, or by documents that
+are reached via injection vulnerabilities or compromised dependencies, being used by the
+[=browser agent=] on behalf of the page.
 
-**How:** Site authors can deliver a <code>Permissions-Policy: tools=()</code> response header. The
-empty allowlist makes the {{tools}} [=policy-controlled feature=] unavailable to the document and its
-descendants; see [[#permissions-policy]]. This defense applies to every descendant frame, including
-both same-origin and cross-origin ones. The [=user agent=] enforces this before script runs on the
-page, protecting against malicious scripts or dependencies from using WebMCP APIs.
+**How:** Site authors should deliver a <code>Permissions-Policy</code> response header that lists
+the origins of the subframes whose tools should be allowed, for example
+<code>Permissions-Policy: tool-composition=(self "https://widget.example.org")</code>, and delegate
+the "{{tool-composition}}" [=policy-controlled feature=] to those subframes with
+<code>&lt;iframe allow="tool-composition"&gt;</code>. {{Document}}s from origins that are not
+listed are not [=allowed to use=] the feature, even if an <{iframe}>'s <{iframe/allow}> attribute
+delegates it (for example, in markup injected into the page), so their tools are not exposed to
+the [=browser agent=]; see [[#browser-agent-exposure]]. This does not stop documents from
+registering tools, or from exposing them to other documents with
+{{ToolManagerRegisterToolOptions/exposedTo}}.
+
+<h4 id="mitigation-embedded-document-opt-in">Limiting Exposure to the Browser Agent with Embedded Document Opt-In</h4>
+
+**What:** Limit the origins under which the [=browser agent=] can use a document's tools to those
+the document trusts.
+
+**Threats addressed:** A malicious page embedding a third-party document (for example, a widget
+that acts on the user's account with its own [=origin=]'s credentials) and delegating the
+"{{tool-composition}}" [=policy-controlled feature=] to it, so that the [=browser agent=] uses the
+embedded document's tools alongside attacker-controlled tools and content. The attacker's content
+could then steer the [=browser agent=] into invoking the embedded document's tools against the
+user's interests; see [[#prompt-injection]].
+
+**How:** Tool authors should register tools with
+{{ToolManagerRegisterToolOptions/compositionUnderAncestors}} listing only the origins of the
+pages expected to embed the document, for example:
+
+```js
+await window.toolManager.registerTool(tool, {
+  compositionUnderAncestors: ["https://app.example.com"]
+});
+```
+
+The [=user agent=] checks every ancestor of the document, not just its parent, so a trusted page
+embedded in turn by an untrusted one does not expose the tool; see [[#browser-agent-exposure]].
+The default, an empty list, only allows same-origin ancestors. Authors should only use
+<code>["*"]</code> for tools that are safe to compose under any page.
 
 <h4 id="mitigation-restrict-input-lengths">Restricting maximum input lengths</h4>
 

@@ -144,9 +144,7 @@ partial interface ToolManager {
   different frame in the same page (for example, an `<iframe>`), or a document
   loaded by a later navigation in the tab.  Tokens can't be redeemed in other
   tabs or windows (including popups).
-* The redeeming document must be fully active, and must be allowed to use the
-  `"tools"` [permissions policy](https://www.w3.org/TR/permissions-policy/)
-  feature.
+* The redeeming document must be fully active.
 * The token must be redeemed within a limited time after it was requested.
   Chromium currently allows 30 seconds.  There is no limit on the number of
   navigations between requesting and redeeming the token.
@@ -155,8 +153,7 @@ partial interface ToolManager {
 
 If any of these conditions are not met, then `resumeTool()` rejects:
 
-* with an `InvalidStateError` if the document is not fully active,
-* with a `NotAllowedError` if the document isn't allowed to use tools, and
+* with an `InvalidStateError` if the document is not fully active, and
 * with an `InvalidAccessError` if the token is malformed, unknown, expired,
   already redeemed, or was requested by a different origin or in a different
   tab.
@@ -279,8 +276,7 @@ token is intended to be origin-bound.  Leaking it to untrusted origins is not a
 risk as it cannot be redeemed on them.
 
 Tokens may be redeemed by a same-origin `<iframe>` embedded in a cross-origin
-main frame, provided the `<iframe>` is allowed to use tools.  Redemption does
-not check the top-level site.
+main frame.  Redemption does not check the top-level site.
 
 # Accessibility Considerations
 
