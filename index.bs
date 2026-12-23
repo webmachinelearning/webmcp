@@ -3306,6 +3306,33 @@ the [=browser agent=]; see [[#browser-agent-exposure]]. This does not stop docum
 registering tools, or from exposing them to other documents with
 {{ToolManagerRegisterToolOptions/exposedTo}}.
 
+<h4 id="mitigation-embedded-document-opt-in">Limiting Exposure to the Browser Agent with Embedded Document Opt-In</h4>
+
+**What:** Limit the origins under which the [=browser agent=] can use a document's tools to those
+the document trusts.
+
+**Threats addressed:** A malicious page embedding a third-party document (for example, a widget
+that acts on the user's account with its own [=origin=]'s credentials) and delegating the
+"{{tool-composition}}" [=policy-controlled feature=] to it, so that the [=browser agent=] uses the
+embedded document's tools alongside attacker-controlled tools and content. The attacker's content
+could then steer the [=browser agent=] into invoking the embedded document's tools against the
+user's interests; see [[#prompt-injection]].
+
+**How:** Tool authors should register tools with
+{{ToolManagerRegisterToolOptions/compositionUnderAncestors}} listing only the origins of the
+pages expected to embed the document, for example:
+
+```js
+await window.toolManager.registerTool(tool, {
+  compositionUnderAncestors: ["https://app.example.com"]
+});
+```
+
+The [=user agent=] checks every ancestor of the document, not just its parent, so a trusted page
+embedded in turn by an untrusted one does not expose the tool; see [[#browser-agent-exposure]].
+The default, an empty list, only allows same-origin ancestors. Authors should only use
+<code>["*"]</code> for tools that are safe to compose under any page.
+
 <h4 id="mitigation-restrict-input-lengths">Restricting maximum input lengths</h4>
 
 **What:** Bound the length of tool metadata and schema fields using a normative hard maximum for
