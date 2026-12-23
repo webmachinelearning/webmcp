@@ -2555,7 +2555,10 @@ lt="is exposed to the browser agent">is exposed to the browser agent</dfn>, run 
    Note: The "{{tool-composition}}" feature lets an embedder choose which of its descendants' tools
    are composed with its own tools and content. Like other [=policy-controlled features=], it also
    applies to the top-level {{Document}}, so a page can keep its own tools from the [=browser
-   agent=] with <code>Permissions-Policy: tool-composition=()</code>.
+   agent=] with <code>Permissions-Policy: tool-composition=()</code>. This is not the purpose of the
+   policy, and is done only for consistency. Keeping specific tools from the [=browser agent=] is a
+   separate feature under consideration in
+   [Issue #406](https://github.com/webmachinelearning/webmcp/issues/406).
 
 1. Return true.
 

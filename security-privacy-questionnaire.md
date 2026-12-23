@@ -74,7 +74,7 @@ The APIs are available in first-party and third-party contexts alike, including 
 
 Exposure of a cross-origin iframe's tools to the browser's built-in agent is gated by the [`"tool-composition"`](https://webmachinelearning.github.io/webmcp/#permissiondef-tool-composition) permission policy, which is allowed in top-level documents and same-origin descendants by default. Embedders can use it to choose which iframes' tools are exposed.
 
-Whether tool authors can explicitly control whether a tool with natural language properties should be exposed to the browser's built-in agent, for example through a `native-agent` keyword, is an open design question tracked under [Built-in agent exposure by default](https://github.com/webmachinelearning/webmcp/blob/main/README.md#built-in-agent-default-exposure) in the README.
+Whether tool authors can explicitly control if a tool with natural language properties should be exposed to the browser's built-in agent, for example through a `native-agent` keyword, is an open design question tracked in [#406](https://github.com/webmachinelearning/webmcp/issues/406).
 
 > 15. How do the features in this specification work in the context of a browser's Private Browsing or Incognito mode?
 
