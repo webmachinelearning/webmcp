@@ -102,9 +102,6 @@ spec: html; urlPrefix: https://html.spec.whatwg.org/C
     text: browsing context group
     for: browsing context
       text: active window
-      text: top-level browsing context; url: bc-tlbc
-    for: top-level browsing context
-      text: group; url: tlbc-group
     text: make active; url: make-active
   type: abstract-op
     text: StructuredSerializeInternal; url: structuredserializeinternal
@@ -531,13 +528,6 @@ follows:
    [=Document/browsing context=] to null. They can both run for the same {{Document}}, so these
    steps have to be safe to run twice.
 
-1. Let |group| be |browsingContext|'s [=browsing context/top-level browsing context=]'s
-   [=top-level browsing context/group=].
-
-1. [=Assert=]: |group| is not null.
-
-   Note: A [=browsing context=] is removed from its group only after its documents are destroyed.
-
 1. [=list/For each=] |toolSource| of |document|'s [=Document/tool source list=], [=stop observing=]
    given |toolSource| and false.
 
@@ -549,7 +539,7 @@ follows:
 
 1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
-   1. [=Update the tool sources of a browsing context=] given |group| and |browsingContext|.
+   1. [=Update the tool sources of a browsing context=] given |browsingContext|.
 
       Note: This matters when |browsingContext| is being discarded, so that the {{ToolSource}}s
       tracking it stop listing |document|'s tools. When |document| is instead replaced by a
@@ -597,9 +587,6 @@ A <dfn>tool source registration</dfn> is a [=struct=] with the following [=struc
   : <dfn>observer document</dfn>
   :: a {{Document}}.
 
-  : <dfn>source browsing context</dfn>
-  :: a [=browsing context=].
-
   : <dfn>from origins</dfn>
   :: a [=list=] of [=origins=].
 
@@ -615,22 +602,21 @@ A <dfn>tool source registration</dfn> is a [=struct=] with the following [=struc
      document's process.</p>
 </dl>
 
-Each [=browsing context group=] has a <dfn for="browsing context group">tool source registration
-set</dfn>, which is a [=set=] of [=tool source registrations=]. It is initially empty.
+Each [=browsing context=] has a <dfn for="browsing context">tool source registration set</dfn>,
+which is a [=set=] of [=tool source registrations=]. It is initially empty.
 
 <div class=note>
  <p>This set is only ever accessed from steps running on the [=WebMCP parallel queue=]. It has a
- registration for each {{ToolSource}} that is [=ToolSource/observing=] a [=browsing context=] of the
- group.</p>
+ registration for each {{ToolSource}} that is [=ToolSource/observing=] the [=browsing context=].</p>
 
  <p>A {{Document}} can only hold the {{WindowProxy}} of a [=browsing context=] in its own [=browsing
  context group=], so a registration's [=tool source registration/observer document=] is always in
- the group too.</p>
+ the same group as the browsing context.</p>
 </div>
 
 <div algorithm>
-To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing context group=]
-|group| and a [=browsing context=] |browsingContext|, run these steps:
+To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing context=]
+|browsingContext|, run these steps:
 
 1. [=Assert=]: these steps are running on the [=WebMCP parallel queue=].
 
@@ -649,11 +635,8 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
    While it is being unloaded for a navigation, it still is, and its tools are still listed; the
    next {{Document}} of |browsingContext| being [=make active|made active=] is what replaces them.
 
-1. [=set/For each=] |registration| of |group|'s [=browsing context group/tool source registration
-   set=]:
-
-   1. If |registration|'s [=tool source registration/source browsing context=] is not
-      |browsingContext|, then [=iteration/continue=].
+1. [=set/For each=] |registration| of |browsingContext|'s [=browsing context/tool source
+   registration set=]:
 
    1. Let |observerOrigin| be |registration|'s [=tool source registration/observer document=]'s
       [=Document/origin=].
@@ -683,11 +666,8 @@ by adding the following steps at its end:
 
 1. Let |browsingContext| be |document|'s [=Document/browsing context=].
 
-1. Let |group| be |browsingContext|'s [=browsing context/top-level browsing context=]'s
-   [=top-level browsing context/group=].
-
 1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=update the tool sources
-   of a browsing context=] given |group| and |browsingContext|.
+   of a browsing context=] given |browsingContext|.
 
 Note: This is what tells the {{ToolSource}}s tracking |browsingContext| that it has a new
 {{Document}}, whose tools replace the previous one's: a new {{Document}} has no tools yet, while a
@@ -982,13 +962,8 @@ a [=unique internal value=] |tool id|, run these steps:
    <{iframe}> was removed. The {{ToolSource}}s that tracked |targetDocument|'s [=Document/browsing
    context=] were already told that its tools went away.
 
-1. Let |browsingContext| be |targetDocument|'s [=Document/browsing context=].
-
-1. Let |group| be |browsingContext|'s [=browsing context/top-level browsing context=]'s
-   [=top-level browsing context/group=].
-
 1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=update the tool sources
-   of a browsing context=] given |group| and |browsingContext|.
+   of a browsing context=] given |targetDocument|'s [=Document/browsing context=].
 
 </div>
 
@@ -1307,12 +1282,9 @@ are:
 
 1. Let |browsingContext| be |tool owner|'s [=Document/browsing context=].
 
-1. Let |group| be |browsingContext|'s [=browsing context/top-level browsing context=]'s
-   [=top-level browsing context/group=].
-
 1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
-   1. [=Update the tool sources of a browsing context=] given |group| and |browsingContext|.
+   1. [=Update the tool sources of a browsing context=] given |browsingContext|.
 
    1. [=Queue a global task=] on the [=webmcp task source=] given |global| to [=resolve=] |promise|
       with undefined.
@@ -1549,9 +1521,6 @@ Each {{ToolSource}} object has the following associated members:
      constructed. The {{ToolSource}} lists the tools of whichever {{Document}} is this browsing
      context's current one, so a navigation of the source doesn't stop it.
 
-  : <dfn>source browsing context group</dfn>
-  :: a [=browsing context group=].
-
   : <dfn>from origins</dfn>
   :: a [=list=] of [=origins=].
 
@@ -1684,14 +1653,10 @@ constructor steps are:
 
    1. [=list/Append=] |parsedURL|'s [=url/origin=] to |fromOrigins|.
 
-1. Let |group| be |browsingContext|'s [=browsing context/top-level browsing context=]'s
-   [=top-level browsing context/group=].
-
 1. Set [=this=]'s [=ToolSource/source=] to |source|, [=this=]'s [=ToolSource/source browsing
-   context=] to |browsingContext|, [=this=]'s [=ToolSource/source browsing context group=] to
-   |group|, [=this=]'s [=ToolSource/from origins=] to |fromOrigins|, and [=this=]'s
-   [=ToolSource/tools=] to the result of [=creating a frozen array=] from
-   « » in [=this=]'s [=relevant realm=].
+   context=] to |browsingContext|, [=this=]'s [=ToolSource/from origins=] to |fromOrigins|, and
+   [=this=]'s [=ToolSource/tools=] to the result of [=creating a frozen array=] from « » in
+   [=this=]'s [=relevant realm=].
 
 1. If |options|'s {{ToolSourceOptions/signal}} [=map/exists=] and is [=AbortSignal/aborted=], then
    set [=this=]'s [=ToolSource/observing=] to false and return.
@@ -1710,9 +1675,6 @@ constructor steps are:
    : [=tool source registration/observer document=]
    :: |document|
 
-   : [=tool source registration/source browsing context=]
-   :: |browsingContext|
-
    : [=tool source registration/from origins=]
    :: |fromOrigins|
 
@@ -1721,10 +1683,10 @@ constructor steps are:
 
 1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
-   1. [=set/Append=] |registration| to |group|'s [=browsing context group/tool source registration
-      set=].
+   1. [=set/Append=] |registration| to |browsingContext|'s [=browsing context/tool source
+      registration set=].
 
-   1. [=Update the tool sources of a browsing context=] given |group| and |browsingContext|.
+   1. [=Update the tool sources of a browsing context=] given |browsingContext|.
 
    Note: This is how a {{ToolSource}} gets its first tools: from a task, with a
    {{ToolSource/change}} event if there are any. It never has tools synchronously after
@@ -1864,8 +1826,8 @@ To <dfn>stop observing</dfn> given a {{ToolSource}} |toolSource| and a [=boolean
 1. Set |toolSource|'s [=ToolSource/observing=] to false.
 
 1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=set/remove=] from
-   |toolSource|'s [=ToolSource/source browsing context group=]'s [=browsing context group/tool
-   source registration set=] the [=tool source registration=] whose [=tool source registration/tool
+   |toolSource|'s [=ToolSource/source browsing context=]'s [=browsing context/tool source
+   registration set=] the [=tool source registration=] whose [=tool source registration/tool
    source=] is |toolSource|.
 
 1. If |toolSource|'s [=ToolSource/tools=] is empty, then return.
