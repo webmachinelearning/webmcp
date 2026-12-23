@@ -1668,10 +1668,7 @@ constructor steps are:
     <p>|source|'s \[[Window]] can belong to another [=agent=], in which case this reads state
     across [=event loops=]. Another implementation strategy would be to replicate the relevant
     information across event loops, or into a canonical "browser process", so that it can be
-    consulted without queueing a task. This could give different results than what we specify here
-    in edge cases, where the relevant properties have changed over in the target event loop but not
-    yet been replicated. Further testing is needed to determine which of these strategies best
-    matches browser behavior, in such racy edge cases.</p>
+    consulted without queueing a task.</p>
    </div>
 
 1. Let |fromOrigins| be an empty [=list=] of [=origins=].
