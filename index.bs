@@ -1227,7 +1227,7 @@ are:
 
 1. Let |exposed origins| be an empty [=list=] of [=origins=].
 
-1. [=list/For each=] |origin| of |options|'s {{ToolManagerRegisterToolOptions/exposedTo}}:
+1. [=list/For each=] |origin| of |options|'s {{ToolManagerRegisterToolOptions/exposedToOrigins}}:
 
    1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
 
@@ -1239,11 +1239,11 @@ are:
 
 1. Let |composition under ancestors| be an empty [=list=] of [=origins=].
 
-1. If |options|'s {{ToolManagerRegisterToolOptions/compositionUnderAncestors}} is « "<code>*</code>"
+1. If |options|'s {{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}} is « "<code>*</code>"
    », then set |composition under ancestors| to "<code>any</code>".
 
 1. Otherwise, [=list/for each=] |origin| of |options|'s
-   {{ToolManagerRegisterToolOptions/compositionUnderAncestors}}:
+   {{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}}:
 
    1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
 
@@ -1552,18 +1552,18 @@ itself.
 
 <xmp class="idl">
 dictionary ToolManagerRegisterToolOptions {
-  sequence<USVString> exposedTo = [];
-  sequence<USVString> compositionUnderAncestors = [];
+  sequence<USVString> exposedToOrigins = [];
+  sequence<USVString> composedUnderAncestorOrigins = [];
   AbortSignal signal;
 };
 </xmp>
 
 <dl class="domintro">
-  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/exposedTo}}"]</code>
+  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/exposedToOrigins}}"]</code>
   :: An array of origins that control which documents this tool is exposed to. An empty list only
      exposes the tool to same-origin documents.
 
-  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/compositionUnderAncestors}}"]</code>
+  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}}"]</code>
   :: An array of origins that this document's ancestors can have for the tool to be exposed to the
      [=browser agent=] together with the ancestors' tools and content; see
      [[#browser-agent-exposure]]. Every ancestor needs to be same-origin with this document or have
@@ -2538,7 +2538,7 @@ The "{{tool-composition}}" feature controls whether the [=browser agent=] can us
 registered by a {{Document}} together with the tools and content of other [=origins=] in the
 frame tree; see [[#browser-agent-exposure]]. It does not gate any of the APIs in this
 specification: whether tools are exposed to other {{Document}}s is
-controlled by {{ToolManagerRegisterToolOptions/exposedTo}} and
+controlled by {{ToolManagerRegisterToolOptions/exposedToOrigins}} and
 {{ToolSourceOptions/fromOrigins}}.
 
 <h2 id="interaction-with-agents">Interaction with agents</h2>
@@ -3131,20 +3131,20 @@ changes to, or execute a tool unless two independent access-control gates are sa
 
 <ol>
   <li>
-    <strong>Tool Provider Opt-In ({{ToolManagerRegisterToolOptions/exposedTo}})</strong>: A
+    <strong>Tool Provider Opt-In ({{ToolManagerRegisterToolOptions/exposedToOrigins}})</strong>: A
     {{Document}} registering a tool must explicitly opt in to cross-origin exposure by specifying
-    the permitted caller [=origins=] in {{ToolManagerRegisterToolOptions/exposedTo}}. Each listed
+    the permitted caller [=origins=] in {{ToolManagerRegisterToolOptions/exposedToOrigins}}. Each listed
     [=origin=] must be a valid, [$is origin potentially trustworthy?|potentially trustworthy$]
     [=origin=]. During both discovery ({{ToolSource}}) and invocation
     ({{Tool/execute()}}), the [=user agent=] evaluates the [=tool is exposed to an
     origin=] algorithm, ensuring that only callers whose [=Document/origin=] is [=same origin=] with
-    the tool owner or explicitly listed in {{ToolManagerRegisterToolOptions/exposedTo}} can access
+    the tool owner or explicitly listed in {{ToolManagerRegisterToolOptions/exposedToOrigins}} can access
     the tool.
   </li>
   <li>
     <strong>Tool Consumer Opt-In ({{ToolSourceOptions/fromOrigins}})</strong>: Even when an
     embedded cross-origin {{Document}} has exposed a tool to its parent [=origin=] via
-    {{ToolManagerRegisterToolOptions/exposedTo}}, a {{ToolSource}} only lists tools from [=same
+    {{ToolManagerRegisterToolOptions/exposedToOrigins}}, a {{ToolSource}} only lists tools from [=same
     origin=] {{Document}}s by default. To discover tools from a cross-origin {{Document}}, the
     calling {{Document}} must also explicitly list the target [=origin=] in
     {{ToolSourceOptions/fromOrigins}}.
@@ -3152,10 +3152,10 @@ changes to, or execute a tool unless two independent access-control gates are sa
 </ol>
 
 **Why Two-Sided Opt-In Matters**: Requiring mutual consent from both the tool provider
-({{ToolManagerRegisterToolOptions/exposedTo}}) and the tool consumer
+({{ToolManagerRegisterToolOptions/exposedToOrigins}}) and the tool consumer
 ({{ToolSourceOptions/fromOrigins}}) prevents both unauthorized cross-origin actuation and
 unsolicited tool-list pollution. Without provider opt-in
-({{ToolManagerRegisterToolOptions/exposedTo}}), a malicious parent page could invoke internal tools
+({{ToolManagerRegisterToolOptions/exposedToOrigins}}), a malicious parent page could invoke internal tools
 inside an embedded third-party widget that were intended only for [=same origin=] use. Conversely,
 without consumer opt-in ({{ToolSourceOptions/fromOrigins}}), a compromised or untrusted
 third-party <{iframe}> could unilaterally expose tools with deceptive names or prompt-injected
@@ -3169,7 +3169,7 @@ const toolSource = new ToolSource(iframe.contentWindow, {
 });
 
 // 2. Child iframe (https://widget.example.org) explicitly exposes the tool
-//    to the parent origin via `exposedTo`:
+//    to the parent origin via `exposedToOrigins`:
 await window.toolManager.registerTool(
   {
     name: "generate-chart",
@@ -3181,7 +3181,7 @@ await window.toolManager.registerTool(
     execute: async ({ data }) => { /* ... */ }
   },
   {
-    exposedTo: ["https://app.example.com"]
+    exposedToOrigins: ["https://app.example.com"]
   }
 );
 ```
@@ -3191,7 +3191,7 @@ await window.toolManager.registerTool(
 The [=browser agent=] acts on a page as a whole, so the tools of an embedded cross-origin
 {{Document}} are composed with the tools and content of its ancestors. This is a separate trust
 decision from exposing tools to other {{Document}}s with
-{{ToolManagerRegisterToolOptions/exposedTo}}, so it also requires opt-in from both sides (see
+{{ToolManagerRegisterToolOptions/exposedToOrigins}}, so it also requires opt-in from both sides (see
 [[#browser-agent-exposure]]):
 
 <ol>
@@ -3205,13 +3205,13 @@ decision from exposing tools to other {{Document}}s with
   </li>
   <li>
     <strong>Embedded Document Opt-In
-    ({{ToolManagerRegisterToolOptions/compositionUnderAncestors}})</strong>: Embedding is allowed by
+    ({{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}})</strong>: Embedding is allowed by
     default, unless a {{Document}} opts out (for example with the CSP
     <code>frame-ancestors</code> directive). Without its own opt-in, a {{Document}} embedded by an
     attacker's page could have its tools used by the [=browser agent=] alongside attacker-controlled
     content. So a tool is only exposed to the [=browser agent=] if every ancestor is [=same origin=]
     with the tool's {{Document}} or is listed in the tool's
-    {{ToolManagerRegisterToolOptions/compositionUnderAncestors}}.
+    {{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}}.
   </li>
 </ol>
 
@@ -3228,7 +3228,7 @@ await window.toolManager.registerTool(
     execute: async ({ data }) => { /* ... */ }
   },
   {
-    compositionUnderAncestors: ["https://app.example.com"]
+    composedUnderAncestorOrigins: ["https://app.example.com"]
   }
 );
 ```
@@ -3241,7 +3241,7 @@ remain:
 <ul>
   <li>
     <strong>Direct Cross-Origin Exposure</strong>: Even when two [=origins=] mutually opt in via
-    {{ToolManagerRegisterToolOptions/exposedTo}} and {{ToolSourceOptions/fromOrigins}},
+    {{ToolManagerRegisterToolOptions/exposedToOrigins}} and {{ToolSourceOptions/fromOrigins}},
     they remain separate trust domains: tool providers must still treat caller-supplied arguments as
     untrusted input, and callers must treat cross-origin tool descriptions and return values as
     untrusted data (see [[#prompt-injection]]). Additionally, because a {{ToolSource}} follows its
@@ -3288,7 +3288,7 @@ listed are not [=allowed to use=] the feature, even if an <{iframe}>'s <{iframe/
 delegates it (for example, in markup injected into the page), so their tools are not exposed to
 the [=browser agent=]; see [[#browser-agent-exposure]]. This does not stop documents from
 registering tools, or from exposing them to other documents with
-{{ToolManagerRegisterToolOptions/exposedTo}}.
+{{ToolManagerRegisterToolOptions/exposedToOrigins}}.
 
 <h4 id="mitigation-embedded-document-opt-in">Limiting Exposure to the Browser Agent with Embedded Document Opt-In</h4>
 
@@ -3303,12 +3303,12 @@ could then steer the [=browser agent=] into invoking the embedded document's too
 user's interests; see [[#prompt-injection]].
 
 **How:** Tool authors should register tools with
-{{ToolManagerRegisterToolOptions/compositionUnderAncestors}} listing only the origins of the
+{{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}} listing only the origins of the
 pages expected to embed the document, for example:
 
 ```js
 await window.toolManager.registerTool(tool, {
-  compositionUnderAncestors: ["https://app.example.com"]
+  composedUnderAncestorOrigins: ["https://app.example.com"]
 });
 ```
 
