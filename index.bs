@@ -1575,8 +1575,8 @@ Each {{ToolSource}} object has the following associated members:
      has an entry that isn't a potentially trustworthy origin.
 
   : <code><var ignore>toolSource</var>.{{ToolSource/source}}</code>
-  :: The {{WindowProxy}} that was given to the constructor. Like {{MessageEvent/source}}, it is
-     still returned after the browsing context is discarded; its {{Window/closed}} tells.
+  :: The {{WindowProxy}} that was given to the constructor. It is never null: like
+     {{MessageEvent/source}}, it is still returned after the browsing context is discarded.
 
   : <code><var ignore>toolSource</var>.{{ToolSource/tools}}</code>
   :: The tools that the current document of the source browsing context exposes to this document,
