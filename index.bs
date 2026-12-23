@@ -606,12 +606,13 @@ A <dfn>tool source registration</dfn> is a [=struct=] with the following [=struc
   : <dfn>tool source</dfn>
   :: a {{ToolSource}}.
 
-     Note: Registrations are only used from the [=WebMCP parallel queue=], which can't touch, or
+     <p class=note id=tool-source-registration-key>Registrations are only used from the [=WebMCP
+     parallel queue=], which can't touch, or
      hold on to, a {{ToolSource}} object: those live in the [=event loop=] of the [=tool source
      registration/observer document=]. So this item only stands for the {{ToolSource}}, as the
      object to [=apply tool definitions=] to from a task queued on that event loop. In practice,
      implementations keep a key here, such as a UUID, that identifies the {{ToolSource}} in its
-     document's process.
+     document's process.</p>
 </dl>
 
 Each [=browsing context group=] has a <dfn for="browsing context group">tool source registration
@@ -1716,7 +1717,7 @@ constructor steps are:
    :: |fromOrigins|
 
    : [=tool source registration/tool source=]
-   :: [=this=]
+   :: [=this=] (see <a href=#tool-source-registration-key>this note</a>)
 
 1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
