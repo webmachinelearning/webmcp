@@ -296,15 +296,13 @@ either:
 
 - a [=string=] that is a JSON serialization, if the tool has [=tool definition/natural language
   properties=]; or
-- a serialization [=Record=] returned by [$StructuredSerializeForStorage$], if it does not.
+- a serialization [=Record=] returned by [$StructuredSerialize$], if it does not.
 
 Note: The [=browser agent=] can only execute tools that have [=tool definition/natural language
 properties=], whose {{NaturalLanguageProperties/inputSchema}} and
 {{NaturalLanguageProperties/outputSchema}} describe JSON values. Other tools can only be executed by
 documents, through {{Tool/execute()}}, so their input and result can be any value that
-`postMessage()` can send, such as a {{Blob}}, a {{Map}}, or a {{Date}}, except values that can't
-leave their [=agent cluster=], like a {{SharedArrayBuffer}}, since a tool and its caller never share
-memory, even when they could.
+`postMessage()` can send, such as a {{Blob}}, a {{Map}}, or a {{Date}}.
 
 A <dfn>tool execution error</dfn> represents the reason that a tool execution failed. It is one of
 the values in the following table, each of which has a <dfn for="tool execution error">corresponding
@@ -719,15 +717,16 @@ To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a
       [=tool execution error/undeserializable input=], and null, and return.
 
       Note: Deserialization can fail if, for example, |input| contains a platform object whose
-      interface is not exposed in |tool|'s {{ToolManagerTool/execute}}'s [=relevant realm=], or a
-      {{FileSystemHandle}} and the caller is not [=same origin=] with |targetDocument|.
+      interface is not exposed in |tool|'s {{ToolManagerTool/execute}}'s [=relevant realm=], a
+      {{FileSystemHandle}} and the caller is not [=same origin=] with |targetDocument|, or a
+      {{SharedArrayBuffer}} and |targetDocument| is in a different [=agent cluster=] than the
+      caller.
 
    1. Set |inputObject| to |deserializeResult|.\[[Value]].
 
    1. [=Assert=]: |inputObject| [=Object type|is an Object=].
 
-      Note: |input| was produced by [$StructuredSerializeForStorage$] on an {{object}} in
-      {{Tool/execute()}}.
+      Note: |input| was produced by [$StructuredSerialize$] on an {{object}} in {{Tool/execute()}}.
 
 1. Let |controller| be a [=new=] {{AbortController}} created in |targetDocument|'s [=relevant
    realm=].
@@ -788,7 +787,7 @@ To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a
 
        1. Otherwise:
 
-          1. Let |serializeResult| be [$Completion$]([$StructuredSerializeForStorage$](|v|)).
+          1. Let |serializeResult| be [$Completion$]([$StructuredSerialize$](|v|)).
 
           1. If |serializeResult| is an [=abrupt completion=], then set |serializationError| to
              [=tool execution error/unserializable result=].
@@ -1797,11 +1796,12 @@ Each {{Tool}} object has the following associated members:
      {{Tool/execute(inputObject, options)/inputObject}} argument and the result are
      structured-cloned, the same way as a `postMessage()` payload, so they can contain values that
      JSON can't represent, such as a {{Blob}}, and a result of undefined stays undefined. An
-     argument that can't be cloned, such as one that contains a function or a {{SharedArrayBuffer}},
-     rejects the promise with a "{{DataCloneError}}" {{DOMException}}, and so does a result that
-     can't be deserialized in this document, such as a {{FileSystemHandle}} from a cross-origin tool.
-     A result that can't be cloned rejects it with an "{{OperationError}}" {{DOMException}}, as for
-     a tool with natural language properties.
+     argument that can't be cloned, such as one that contains a function, rejects the promise with
+     a "{{DataCloneError}}" {{DOMException}}, and so does a result that can't be deserialized in
+     this document, such as a {{FileSystemHandle}} from a cross-origin tool, or a
+     {{SharedArrayBuffer}} from a tool in another [=agent cluster=]. A result that can't be cloned
+     rejects it with an "{{OperationError}}" {{DOMException}}, as for a tool with natural language
+     properties.
 </dl>
 
 <div algorithm>
@@ -1888,16 +1888,15 @@ are:
    of [=serializing a JavaScript object to a JSON object string=] given |inputObject|. If this threw
    an exception, then return [=a promise rejected with=] that exception.
 
-1. Otherwise, set |input| to the result of [$StructuredSerializeForStorage$](|inputObject|). If
-   this threw an exception, then return [=a promise rejected with=] that exception.
+1. Otherwise, set |input| to the result of [$StructuredSerialize$](|inputObject|). If this threw an
+   exception, then return [=a promise rejected with=] that exception.
 
    Note: A tool without natural language properties is never executed by the [=browser agent=], so
    its input does not need to be JSON. It is cloned the same way as a `postMessage()` payload, so it
    can contain any [=serializable object=], such as a {{Blob}}, but not, for example, a function,
-   which throws a "{{DataCloneError}}" {{DOMException}}. Nor can it contain a value that can't leave
-   its [=agent cluster=], like a {{SharedArrayBuffer}}, which [$StructuredSerializeForStorage$]
-   rejects the same way: a tool and its caller never share memory, even when they are in the same
-   [=agent cluster=].
+   which throws a "{{DataCloneError}}" {{DOMException}}. As with `postMessage()`, a value that can't
+   leave its [=agent cluster=], like a {{SharedArrayBuffer}}, serializes, but only deserializes in a
+   tool whose document is in the same [=agent cluster=] as |callerDocument|.
 
    Issue(#432): Support transferring values, like `postMessage()`'s `transfer` option does, for both
    the input and the result. Until then, a [=transferable object=] that can't be cloned, like a
@@ -2036,8 +2035,9 @@ are:
             [=new=] "{{DataCloneError}}" {{DOMException}} created in |realm|, and return.
 
             Note: As with |input|, deserialization can fail if, for example, |result| contains a
-            platform object whose interface is not exposed in |realm|, or a {{FileSystemHandle}}
-            and |callerDocument| is not [=same origin=] with the tool's document.
+            platform object whose interface is not exposed in |realm|, a {{FileSystemHandle}} and
+            |callerDocument| is not [=same origin=] with the tool's document, or a
+            {{SharedArrayBuffer}} and |realm| is in a different [=agent cluster=] than the tool.
 
          1. [=Resolve=] |promise| with |deserializeResult|.\[[Value]].
 
