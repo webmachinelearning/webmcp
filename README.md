@@ -60,10 +60,15 @@ The rest of this explainer walks through the motivation, lifecycle, cross-origin
 
 ## Motivation and Use Cases
 
-WebMCP serves two complementary layers built on the same browser-mediated invocation infrastructure:
+The web platform is the world's largest gateway to information and capabilities. WebMCP serves two complementary layers built on the same browser-mediated invocation infrastructure:
 
-1. **Web-to-Model (AI Agent Tools):** Today, external AI platforms integrate with services through server-side protocols like [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) or [OpenAPI](https://www.openapis.org/), while in-browser agents fall back to brittle DOM scraping and simulated clicks. Backend integrations bypass the web UI (disintermediating the app and losing shared visual state), duplicate user auth and session context on a separate server, and require maintaining parallel server-side logic. WebMCP lets pages act as in-browser tool providers that reuse existing client-side logic and keep the visible UI in sync as the user and agent collaborate.
-2. **Web-to-Web (Generic Function Calling):** Web apps frequently call functions across iframes and windows, today hand-rolled over `postMessage()` or libraries like [Comlink](https://github.com/googlechromelabs/comlink). By making `naturalLanguageProperties` optional, WebMCP provides a first-class, origin-checked, cancellable RPC primitive that passes any structured-cloneable Web value (`Blob`, `Map`, `Date`, `ArrayBuffer`, etc.) without forcing JSON serialization or exposing internal tools to AI agents.
+1. **Web-to-Model (AI Agent Tools):** Today, external AI platforms integrate with services via bespoke **backend integrations**, such as [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) or [OpenAPI](https://www.openapis.org/), while browser-use agents fall back to observing the page through screenshots or accessibility snapshots and simulating human input. Backend integrations work well for server-side actions, but pose significant challenges for interactive web applications:
+   - **UI Disintermediation & Context Loss:** Backend integrations take place directly between the agent and the service, bypassing the service's web UI / browser experience.
+   - **Replication of State & Auth:** Web developers must replicate the user's state, active context, and authentication credentials on a separate server.
+   - **Developer Burden:** Exposing a site's client-side capabilities requires writing a dedicated backend server, rather than reusing familiar client-side JavaScript.
+
+   **WebMCP** introduces a client-side alternative. It allows web developers to define tools directly in the browser page's script, enabling visually rich, cooperative interplay between a user, a web page, and an agent with shared context.
+2. **Web-to-Web (Generic Function Calling):** The base infrastructure in WebMCP is function calling/RPC, which authors currently polyfill over `postMessage()` with libraries like [Comlink](https://github.com/googlechromelabs/comlink). By making `naturalLanguageProperties` optional, WebMCP provides a first-class, origin-checked, cancellable RPC primitive that passes any structured-cloneable Web value (`Blob`, `Map`, `Date`, `ArrayBuffer`, etc.) without forcing JSON serialization or exposing internal tools to AI agents.
 
 ```mermaid
 sequenceDiagram
@@ -84,19 +89,23 @@ sequenceDiagram
     Note over Page,Agent: Site-owned code performs the<br/>action and keeps its UI in sync
 ```
 
-WebMCP does not replace general-purpose browser automation or backend MCP servers: if a task cannot be accomplished through registered tools, an agent can still fall back to standard actuation, and sites can continue offering backend MCP for headless server-side flows.
+The proposed API will not conflict with existing automation techniques. If an agent or assistive tool finds that the task it is trying to accomplish is not achievable through the WebMCP tools that the page provides, then it can fall back to general-purpose browser automation to try and accomplish its task.
 
 ### Goals and Non-Goals
 
 **Goals:**
-- **Human-in-the-loop collaboration:** Let users and agents share the same page state, auth session, and visual UI without disintermediating the web app.
-- **Reliable client-side agent actuation & code reuse:** Replace brittle DOM scraping with structured tools that reuse existing front-end code, including helping assistive agents act on behalf of users ([Issue #91](https://github.com/webmachinelearning/webmcp/issues/91)).
-- **Web-native cross-context RPC:** Provide a clean, cancellable function-calling primitive across frames and windows with structured-clone I/O.
-- **Headless continuity:** Support the same tools in headless browser workflows and transitions between interactive and headless sessions.
+- **Enable human-in-the-loop workflows**: Support cooperative scenarios where users delegate tasks to AI agents while maintaining visibility, history, and control over web pages.
+- **Simplify AI agent integration**: Enable AI agents to be more reliable and helpful by interacting with web sites through well-defined client-side tools instead of through brittle UI actuation (DOM scraping, simulated clicks).
+- **Prevent web content disintermediation**: Prevent disintermediation of web apps by backend integrations by adapting front-ends for use by agents, rather than replacing them.
+- **Code reuse**: Any task that a user can accomplish through a page's UI can be turned into a tool by reusing much of the page's existing client-side code.
+- **Web-native cross-context RPC**: Provide a clean, cancellable function-calling primitive across frames and windows with structured-cloneable inputs and outputs.
+- **Improve accessibility through agents**: Enable agents to assist users of accessibility technology. WebMCP itself is not designed for ingestion by accessibility technology, nor is it designed to interact directly with a page's accessibility tree; rather, it enables agents to act as highly capable intermediaries (see [Issue #91](https://github.com/webmachinelearning/webmcp/issues/91)).
+- **Headless browsing scenarios**: Tools exposed for human-in-the-loop can also be used for task completion in headless scenarios, and are particularly useful when switching between human-in-the-loop and headless experiences.
 
 **Non-Goals:**
-- **Replacing backend MCP or server-only automation:** Purely server-side, UI-less workflows belong in backend protocols like MCP.
-- **Replacing human web UIs:** Tools augment the page's human interface rather than replacing it.
+- **Fully autonomous workflows**: The API is not intended for fully autonomous agents where a browser UI is not present; it is meant to be a client-side implementation that can also call server-side APIs. It would not make sense for purely server-side task completion.
+- **Replacement of backend integrations**: WebMCP is designed to complement, not replace, existing backend-focused protocols like MCP.
+- **Replacement of human interfaces**: The human web interface remains primary; agent tools augment rather than replace user interaction.
 
 ## Core Concepts
 
@@ -253,24 +262,13 @@ For model-facing tools, `inputObject` is serialized to JSON and parsed in the to
 
 ### Error Handling (`ToolExecutionError` vs. Platform Errors)
 
-Tools signal userland failures the natural JavaScript way—by throwing or returning a rejected `Promise`. The browser wraps every tool rejection in a [`ToolExecutionError`](https://webmachinelearning.github.io/webmcp/#tool-execution-error-interface) (a non-constructible `DOMException` subclass):
+When a tool's `execute()` callback rejects (or throws), the caller's `tool.execute()` promise rejects with a [`ToolExecutionError`](https://webmachinelearning.github.io/webmcp/#tool-execution-error-interface), a `DOMException` subclass whose `message` is the rejection reason's message and whose `cause` is a structured clone of the rejection reason itself, created in the caller's realm. So an `Error` stays an `Error` of the right type, a `DOMException` stays a `DOMException`, and a plain object keeps its data, as it would across `postMessage()`. The one difference is that `Error`s in the clone have no `stack`, which could otherwise reveal the tool owner's script URLs to a cross-origin caller, even though the tool's author never chose to send them. Otherwise, the rejection reason is forwarded in full; a tool that does not want internal details to reach a cross-origin caller rejects with a value that contains only what the caller should see, as it would with `postMessage()`.
 
-- **`err.message`** carries the rejection's message (from `reason.message` if it's an object, `String(reason)` for strings, or `""`).
-- **`err.cause`** is a structured clone of the rejection reason in the caller's realm—so `Error`, `DOMException`, and plain objects keep their types and fields, with `Error.prototype.stack` stripped to avoid leaking the tool owner's script URLs across origins.
-- **`ToolExecutionError` is serializable**, so nested tool calls preserve the chain of causes automatically.
-- Because `ToolExecutionError` cannot be constructed from script, callers can reliably separate **userland tool failures** (`err instanceof ToolExecutionError`, appropriate to feed back to an AI model to self-correct) from **platform/transport failures** (every other exception):
+`ToolExecutionError` is not constructible from script, and every rejection from a tool is wrapped in one, so a tool cannot make `tool.execute()` reject with something that looks like a failure the browser produced (`NotFoundError`, `AbortError`, ...). That is the only distinction the wrapper draws: `e instanceof ToolExecutionError` means "the tool said no, and here is why", which is what an agent should feed back to the model; anything else is an error produced by the platform.
 
-| Platform error | When it occurs |
-|---|---|
-| `NotFoundError` | Tool was unregistered (or is no longer exposed to the caller's origin). |
-| `InvalidStateError` | Caller or target document is not fully active (including if input serialization detached the caller), or target browsing context was discarded. |
-| `NotAllowedError` | Caller document is disallowed by the `"tools"` permissions policy. |
-| `SecurityError` | Non-trustworthy origin passed in `exposedTo` or `fromOrigins`. |
-| `AbortError` | Target document unloaded mid-execution (caller-initiated abort rejects with `signal.reason`). |
-| `DataCloneError` | Structured input cannot be cloned, or structured input/result cannot be deserialized in the receiving realm (e.g., cross-origin `FileSystemHandle` or cross-agent-cluster `SharedArrayBuffer`). |
-| `OperationError` | Tool's result cannot be serialized (JSON or structured clone). |
-| `TypeError` | Model-facing input cannot be serialized as a JSON object, or schema object is unserializable. |
-| `NotSupportedError` | Target document has an opaque origin ([Issue #349](https://github.com/webmachinelearning/webmcp/issues/349)). |
+`ToolExecutionError` is itself serializable, like `DOMException`, and its `cause` comes along when it is cloned. So errors chain through nested tool calls: a tool that calls another tool and rejects with the `ToolExecutionError` it got (for example, by not catching it) gives its own caller a `ToolExecutionError` whose `cause` is that error, with the original rejection reason still inside.
+
+For the full list of platform exceptions (such as `NotFoundError`, `AbortError`, `DataCloneError`, and `OperationError`), see the specification's [tool execution error table](https://webmachinelearning.github.io/webmcp/#tool-execution-error) and [`Tool#execute()`](https://webmachinelearning.github.io/webmcp/#dom-tool-execute).
 
 ```js
 try {
@@ -398,36 +396,120 @@ async function runTool(name, args, signal) {
 
 ## Best Practices
 
-For comprehensive guidance, see [Chrome's WebMCP Best Practices](https://developer.chrome.com/docs/ai/webmcp/best-practices) and [Creating Security-Minded Tools](https://developer.chrome.com/docs/ai/webmcp/secure-tools). Key principles:
+Designing tools for AI agents requires different considerations than building traditional user interfaces or server-side APIs. For comprehensive guidance, see the [Chrome WebMCP Best Practices guide](https://developer.chrome.com/docs/ai/webmcp/best-practices) and [Creating Security-Minded Tools](https://developer.chrome.com/docs/ai/webmcp/secure-tools). Key recommendations include:
 
-- **Mind the tool budget and stay dynamic:** Every registered tool consumes model context tokens and increases selection confusion. Keep each tool single-purpose, and dynamically register/unregister tools via `AbortSignal` as application state changes (static registration is fine for small apps).
-- **Re-register when metadata changes; keep implementation flexible:** Your `execute` callback can delegate dynamically without re-registering, but whenever a tool's `name`, `description`, or schemas change, abort the old registration and register a new one so consumers see the update (no in-place `updateTool()` exists today; see [#167](https://github.com/webmachinelearning/webmcp/issues/167), [#255](https://github.com/webmachinelearning/webmcp/issues/255)).
-- **Write clear, positive descriptions and self-explanatory schemas:** Use precise verbs (`create-event` vs. `start-event-creation`), human-readable enum strings (`"express"` rather than `1`), and parameter descriptions; accept raw user input and normalize in JS rather than asking the model to do math.
-- **Validate in code, throw actionable errors, and sync the UI:** Validate inputs, auth, and current preconditions inside `execute()`, throw descriptive errors (surfaced via `ToolExecutionError`) so the model can self-correct, and update the page's visible UI immediately.
+### Tool Strategy and Budget
 
-## Alternatives Considered and Prior Art
+- **Mind the tool budget and context window**: While the WebMCP specification does not define an arbitrary architectural limit on how many tools a page can register, AI models have finite context windows. Every registered tool (its name, description, and input schema) consumes tokens in the model prompt, adds to inference latency, and increases the potential for tool confusion or hallucination. Exposing too many tools (e.g., dozens or hundreds) can severely degrade agent performance or lead agent browsers to drop tools or fail to process them.
+- **Single responsibility**: Each tool should represent a single, well-defined function. Avoid registering overlapping or redundant tools that perform similar actions, as this confuses the agent during tool selection.
+- **Manage tool registration dynamically**: Rather than registering a large catalog of tools upfront, dynamically register tools relevant to the active page state or workflow, and unregister them when no longer applicable by aborting the `AbortSignal` passed to `registerTool()`.
+- **Default to static registration for simple apps**: For simpler web applications with a handful of tools, static registration on page load is recommended. Dynamic lifecycle management is most valuable for complex, multi-state applications.
+- **Trust the agent**: Frame tool descriptions around what the tool accomplishes and what inputs it requires, rather than trying to enforce rigid step-by-step procedural chains through prompt text.
 
-- **Adopting backend MCP directly in the browser:** Backend MCP targets server/stdio/SSE transports and lacks web primitives like origins, Permissions Policy, DOM lifecycle, and structured cloning. WebMCP shares MCP's conceptual vocabulary while fitting natively into the web platform.
-- **Static manifests only:** Static files cannot express dynamic state-dependent tools or bind executable JS callbacks; declarative/manifest layers can still build on top of the imperative core.
-- **Window-level `'toolcall'` events:** Decouples schema registration from execution handlers and pushes developers into giant `switch` statements, though an interception event could still be layered on later.
-- **Other discovery shapes (`document.modelContext.getTools()`, `Window#getTools()`, `ToolObserver`):** `document.modelContext.getTools()` coupled discovery to the whole frame tree; a cross-origin `Window#getTools()` creates realm-mismatch issues for same-origin targets; and `ToolObserver` diverged from the TAG's preference for `EventTarget` when single-source tracking is the common case. `ToolSource` combines synchronous `.tools` snapshots, `change` events, `AbortSignal` cleanup, and navigation survival in the caller's realm.
+### Keeping agent-facing parts of a tool definition updated
 
-**Prior art:** [Model Context Protocol (MCP)](https://modelcontextprotocol.io/), [MCP-B](https://mcp-b.ai/), [OpenAPI](https://www.openapis.org/), [Comlink](https://github.com/googlechromelabs/comlink), and [Agent2Agent (A2A)](https://github.com/google/A2A).
+- **A tool's implementation can be dynamic**: As long as a tool's name, description, and input schema remain accurate, its `execute` callback can delegate to another function that an application can change over time. The tool does not need to be re-registered merely because its implementation changes.
+- **Re-register changed agent-facing metadata**: A tool's name, description, and input schema are loaded into the model's context statically. To change them, unregister the tool and re-register it with updated information for the model to consume. Unregistration and registration each produce a `change` event on any observing `ToolSource`, so consumers can refresh their tool list accordingly.
+- **Validation at execution time**: A tool's input schema is consumed by the model when the tool was first observed, but application state can change before the tool is invoked. The tool's `execute` callback should still validate current inputs, authorization, and preconditions before running.
 
-## Security and Privacy
+WebMCP does not currently define an in-place `updateTool()` method, lazy schemas, or disabled and grouped tool states. See [issue #167](https://github.com/webmachinelearning/webmcp/issues/167) and [issue #255](https://github.com/webmachinelearning/webmcp/issues/255) for more discussion.
 
-Crossing between web origins, frames, and AI agents introduces prompt-injection, privilege-escalation, and cross-origin leakage risks. See the specification's [Security and Privacy Considerations](https://webmachinelearning.github.io/webmcp/#security-privacy) and the [Security & Privacy Questionnaire](./security-privacy-questionnaire.md) for the full threat model and mitigations.
+### Clear Language and Semantic Naming
+
+- **Precise verbs and distinctions**: Distinguish immediate execution from initiating a workflow (e.g., `create-event` to immediately book an event vs. `start-event-creation` to navigate to an event form).
+- **Positive, descriptive instructions**: Tool descriptions should clearly state what the tool does and when to use it. Prefer positive framing ("This tool searches products by keyword...") over negative constraints ("Do not use this for orders").
+
+### Minimize Cognitive Computing for the Model
+
+- **Accept raw user input**: Do not require the model to perform mental math, convert time zones, or transform complex strings. Accept raw input where reasonable and handle normalization in your client code.
+- **Use self-explanatory enum values and types**: Prefer natural language strings in enums (e.g., `shippingMethod: "express"`) rather than arbitrary internal IDs (e.g., `shippingId: 1`).
+- **Document schemas with descriptions**: Provide helpful `description` fields on all input parameters in `inputSchema` to help the agent supply appropriate values.
+
+### Reliability and Error Handling
+
+- **Validate strictly in code, loosely in schema**: Schema constraints provide hints to models, but strict schema validation failures can cause agents to stall. Perform detailed validation in your `execute` handler and throw clear, actionable errors (surfaced via `ToolExecutionError`) so the agent can self-correct and retry with valid arguments.
+- **Handle rate limits and failures gracefully**: If an action is rate-limited or fails, return an informative error message or instruct the agent to ask the user to complete the task manually in the UI.
+- **Synchronize visual UI state**: Ensure the web page's visual UI updates immediately to reflect actions taken by tools. AI agents and human users collaborate in the same browser session, so shared, synchronized state is essential.
+
+## Alternatives Considered
+
+### 1. Direct Adoption of the Backend MCP Specification
+
+We considered directly adopting the full Model Context Protocol (MCP) spec in the browser without creating a web-native API. However:
+- MCP was built primarily for server-to-client and stdio/SSE process communication. It lacks native web concepts like origins, standard browser permissions, DOM integration, and tab-level lifecycle management.
+- Coupling a web API directly to an actively evolving backend protocol would hinder backward compatibility and platform stability.
+
+Instead, WebMCP derives direct inspiration and shares a **common vocabulary** with MCP (e.g., tools, schemas, parameters), but provides a form-fitting, client-safe solution designed natively for the web platform.
+
+### 2. Static Declarative Manifests
+
+We considered declaring tools solely inside static manifest files (like the Web App Manifest). While useful for offline or background discovery:
+- Static manifests prevent web developers from dynamically adding, updating, or removing tools based on the active page state or user authentication status.
+- Manifests cannot contain executable code, meaning developers would still need an imperative way to register execution handlers.
+
+Our current approach allows imperative script-based registration, with the potential for static declarations to be layered on in the future.
+
+### 3. Event-Based Tool Execution (`'toolcall'`)
+
+Another alternative was to handle tool execution exclusively via window-level events:
+
+```js
+document.agent.addEventListener('toolcall', async (e) => {
+  if (e.name === 'add-todo') {
+    e.respondWith(handleAddTodo(e.arguments));
+  }
+});
+```
+- *Disadvantages*: This approach separates a tool's schema declaration from its implementation, making it harder to keep definitions and code in sync. It also leads to large `switch-case` statement blocks in event handlers.
+- *Hybrid Approach*: We may still consider a hybrid model where a `"toolcall"` event is dispatched on the window *before* falling back to executing the registered imperative `execute` callback, allowing advanced interception.
+
+### 4. Other Tool Discovery Shapes
+
+Before settling on `ToolSource`, we explored `document.modelContext.getTools()` (which coupled discovery to the whole frame tree), a cross-origin `Window#getTools()` method (whose same-origin return objects would live in the target's realm instead of the caller's), and a `ToolObserver` callback interface (which diverged from the TAG's preference for `EventTarget` when tracking a single source is the common case). `ToolSource` keeps `.tools` and `change` events on one `EventTarget` in the caller's realm, surviving navigations in the target browsing context.
+
+## Prior Art
+
+- **Model Context Protocol (MCP)**: Developed by Anthropic, MCP is supported by Claude Desktop and enables applications to connect with AI models.
+- **WebMCP (MCP-B)**: An open-source project (see [MCP-B](https://mcp-b.ai/)) implementing browser tab and extension transports for local in-page communication.
+- **OpenAPI**: The standard specification for describing HTTP APIs, used in platform-specific extensions like ChatGPT Actions.
+- **Comlink**: A library (see [Comlink](https://github.com/googlechromelabs/comlink)) providing RPC-style function calling over `postMessage()`.
+- **Agent2Agent (A2A) Protocol**: A protocol focused on connecting distinct autonomous AI agents to one another.
+
+## Security and Privacy Considerations
+
+Interacting with AI agents crosses traditional trust boundaries. Security, privacy, permissions policy, and origin isolation are crucial aspects of this proposal.
+
+For our current considerations, refer to the [Security and Privacy Considerations](https://webmachinelearning.github.io/webmcp/#security-privacy) section of the specification and the [Security & Privacy Questionnaire](./security-privacy-questionnaire.md).
 
 ## Future Work and Open Questions
 
-- **Schema subset and runtime validation:** Specifying the exact JSON Schema 2020-12 subset and browser-enforced input/output validation ([Issue #92](https://github.com/webmachinelearning/webmcp/issues/92), [draft proposal](https://gist.github.com/domfarolino/5d847e7a0638fa67a866a4b1c5d7381f)).
-- **JSON-compatible Web types, multimodal I/O, and streaming:** Standardizing model-facing representations for rich Web types like `ImageData`, binary/media I/O ([#41](https://github.com/webmachinelearning/webmcp/issues/41), [#81](https://github.com/webmachinelearning/webmcp/issues/81), [#86](https://github.com/webmachinelearning/webmcp/issues/86)), and streaming inputs/outputs ([#82](https://github.com/webmachinelearning/webmcp/issues/82)).
-- **Built-in agent exposure and policy split:** <span id="built-in-agent-default-exposure">Controlling built-in browser agent exposure explicitly (e.g., a `native-agent` keyword in `exposedTo` or requiring cross-origin iframes to opt in, [#389](https://github.com/webmachinelearning/webmcp/issues/389)), and whether to split the `"tools"` policy so a `"user-agent-tools"` policy gates only browser-agent exposure while generic Web-to-Web tools rely solely on `exposedTo`.</span>
-- **API shape refinements:** Grouping `Tool`'s natural-language metadata under `tool.naturalLanguageProperties`, dropping default `false` values on `ToolAnnotations` ([#53](https://github.com/webmachinelearning/webmcp/issues/53)), and wildcard origins in `exposedTo`/`fromOrigins` ([#317](https://github.com/webmachinelearning/webmcp/issues/317)).
-- **Composed tool sets and cross-tab execution:** Collecting tools across descendant frames (with query-root frame selection and Shadow DOM encapsulation) and executing tools across tabs/popups ([#227](https://github.com/webmachinelearning/webmcp/issues/227)).
-- **Workers and Service Workers:** Exposing `ToolManager` on `WorkerGlobalScope`, allowing `ToolSource` to observe a `Worker`, and enabling background discovery/execution via Service Workers (see [Service Workers Explainer](./docs/service-workers.md)).
-- **`Tool` handle serialization and transferables:** Allowing `Tool` handles to be passed via `postMessage()` so brokers don't have to proxy calls, and supporting transferable values (`ArrayBuffer`, `MessagePort`, etc.) in `Tool#execute()` ([#432](https://github.com/webmachinelearning/webmcp/issues/432)).
-- **Navigation-spanning calls, elicitation, progress, and skills:** Continuing tool calls across document navigations ([#135](https://github.com/webmachinelearning/webmcp/issues/135), [Continuations Explainer](./continuations-explainer.md)), user confirmation/elicitation ([#165](https://github.com/webmachinelearning/webmcp/issues/165), [#50](https://github.com/webmachinelearning/webmcp/issues/50)), progress reporting, and higher-level skills ([#161](https://github.com/webmachinelearning/webmcp/issues/161)).
+As the WebMCP proposal continues to evolve with community and stakeholder feedback, we are tracking several active design discussions and technical challenges:
+
+- **Input and output schema validation**: Investigating native validation of tool inputs and outputs against a defined JSON Schema 2020-12 subset before invoking the page's JS execution callback, or letting the output reach the model. See [Issue #92](https://github.com/webmachinelearning/webmcp/issues/92) and the [draft schema-validation proposal](https://gist.github.com/domfarolino/5d847e7a0638fa67a866a4b1c5d7381f).
+
+- **Multimodal input/output and JSON-compatible Web types**: AI agents are increasingly multimodal, and we should consider how tools can consume binary media as inputs and return them as outputs (e.g., `ImageData`, audio, streams, media blobs) via standardized JSON-compatible mappings. See [Issue #41](https://github.com/webmachinelearning/webmcp/issues/41), [Issue #86](https://github.com/webmachinelearning/webmcp/issues/86), [Issue #81](https://github.com/webmachinelearning/webmcp/issues/81), and [Prompt API: Multimodal inputs](https://github.com/webmachinelearning/prompt-api#multimodal-inputs).
+
+- **Cross-document tool response**: How should WebMCP handle tool responses when a tool (a form submission, for example) causes the page to navigate to another document? See [Issue #135](https://github.com/webmachinelearning/webmcp/issues/135) and the [Continuations Explainer](./continuations-explainer.md).
+
+- **Built-in agent exposure by default**: <p id=built-in-agent-default-exposure>The [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) array only takes origins, but we're considering introducing a new keyword like `native-agent`, letting authors control a tool's exposure to a built-in agent. The running idea is that by default in the top-level document, a missing `exposedTo` array would expose tools to the built-in agent, and in iframes, a missing `exposedTo` array would not expose tools to the built-in agent (see also [Issue #389](https://github.com/webmachinelearning/webmcp/issues/389)). Relatedly, we are exploring narrowing the `"tools"` permissions policy into a `"user-agent-tools"` policy that gates only browser-agent exposure, leaving Web-to-Web access governed solely by `exposedTo`.</p>
+
+- **Transferable/streamable tool inputs and outputs**: AI models inherently support streaming data. WebMCP should consider enabling streaming tool inputs and outputs (such as chunked generation or large data transfers) without blocking on a massive copy, as well as supporting transferable values in `Tool#execute()`. See [Issue #82](https://github.com/webmachinelearning/webmcp/issues/82), [Issue #432](https://github.com/webmachinelearning/webmcp/issues/432), [MCP discussion](https://github.com/modelcontextprotocol/modelcontextprotocol/discussions/263), and [MCP Apps streaming tool inputs](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx#notifications-host--view).
+
+- **Composed tool sets and cross-tab execution**: Collecting tools from relevant descendant frames (solving query-root frame selection and Shadow DOM encapsulation so embedders don't leak internal frames) and executing tools across tabs or popups. See [Issue #227](https://github.com/webmachinelearning/webmcp/issues/227).
+
+- **Worker and Service Worker integration**: Extending `ToolManager` to `WorkerGlobalScope` (and letting `ToolSource` observe a `Worker`), and extending WebMCP to background Service Workers to allow agents to discover and invoke tools on sites the user doesn't currently have open—detailed in the supplementary [Service Workers Explainer](./docs/service-workers.md).
+
+- **`Tool` handle serialization**: Allowing `Tool` handles to be passed via `postMessage()` so a document brokering a worker's or subframe's tools can hand consumers direct handles without proxying every call.
+
+- **API shape refinements**: Grouping `Tool`'s natural-language metadata under `tool.naturalLanguageProperties`, dropping default `false` values on `ToolAnnotations` ([Issue #53](https://github.com/webmachinelearning/webmcp/issues/53)), and wildcard origins in `exposedTo`/`fromOrigins` ([Issue #317](https://github.com/webmachinelearning/webmcp/issues/317)).
+
+- **Skills Integration**: Determining if the author should expose a higher-level "skill" to help the agent coordinate multiple related tools to fulfill a user journey. See [Issue #161](https://github.com/webmachinelearning/webmcp/issues/161).
+
+- **User prompting and elicitation**: Exploring a way for a tool to prompt the user for confirmation when tools require explicit user authorization. This could be done by delegating to the agent and its harness, or by invoking native browser permission dialogue outside of the agent loop. See [Issue #165](https://github.com/webmachinelearning/webmcp/issues/165) and [Issue #50](https://github.com/webmachinelearning/webmcp/issues/50) for discussion about the `ModelContextClient` interface.
+
+- **Tool progress reporting**: For long-running tasks (e.g., batch processing or generating content), the agent may want a way to track a tool's progress. We are exploring how this intersects with the established [MCP Progress](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/progress) specification.
+
+- **Declarative HTML `<form>` API**: Exploring synthesizing tool definitions from HTML `<form>` elements as a complement to the imperative API. See the [Declarative API Explainer](./declarative-api-explainer.md).
 
 ## Acknowledgments
 
