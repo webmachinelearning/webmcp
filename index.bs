@@ -677,8 +677,8 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
 <hr>
 
 <div algorithm="make-active-monkeypatch">
-<p class="XXX">This specification monkeypatches HTML's [=make active=] algorithm, given a
-{{Document}} |document|, by adding the following steps at its end:</p>
+This specification monkeypatches HTML's [=make active=] algorithm, given a {{Document}} |document|,
+by adding the following steps at its end:
 
 1. Let |browsingContext| be |document|'s [=Document/browsing context=].
 
