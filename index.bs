@@ -429,8 +429,9 @@ parallel queue=].
  mechanism, and which handles what it receives one message at a time.</p>
 
  <p>Steps on this queue read state that is modified on a {{Document}}'s [=event loop=], such as its
- [=tool manager/tool map=]. Implementations synchronize those reads, for example by sending each
- modification to the browser process, so that partial updates are never observed.</p>
+ [=tool manager/tool map=]. Implementations generally synchronize those reads, for example by
+ replicating each modification in the browser process, so that partial updates are never
+ observed.</p>
 </div>
 
 <h3 id="pending-tool-executions">Pending tool executions</h3>
