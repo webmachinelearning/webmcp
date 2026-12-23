@@ -1689,7 +1689,7 @@ constructor steps are:
 1. Set [=this=]'s [=ToolSource/source=] to |source|, [=this=]'s [=ToolSource/source browsing
    context=] to |browsingContext|, [=this=]'s [=ToolSource/source browsing context group=] to
    |group|, [=this=]'s [=ToolSource/from origins=] to |fromOrigins|, and [=this=]'s
-   [=ToolSource/tools=] to the result of [=create a frozen array|creating a frozen array=] from
+   [=ToolSource/tools=] to the result of [=creating a frozen array=] from
    « » in [=this=]'s [=relevant realm=].
 
 1. If |options|'s {{ToolSourceOptions/signal}} [=map/exists=] and is [=AbortSignal/aborted=], then
@@ -1842,8 +1842,8 @@ To <dfn>apply tool definitions</dfn> given a {{ToolSource}} |toolSource|, a {{Do
 
    1. [=list/Append=] |newTool| to |tools|.
 
-1. Set |toolSource|'s [=ToolSource/tools=] to the result of [=create a frozen array|creating a
-   frozen array=] from |tools| in |realm|.
+1. Set |toolSource|'s [=ToolSource/tools=] to the result of [=creating a frozen array=] from
+   |tools| in |realm|.
 
 1. [=Fire an event=] named {{ToolSource/change}} at |toolSource|.
 
@@ -1869,8 +1869,8 @@ To <dfn>stop observing</dfn> given a {{ToolSource}} |toolSource| and a [=boolean
 
 1. If |toolSource|'s [=ToolSource/tools=] is empty, then return.
 
-1. Set |toolSource|'s [=ToolSource/tools=] to the result of [=create a frozen array|creating a
-   frozen array=] from « » in |toolSource|'s [=relevant realm=].
+1. Set |toolSource|'s [=ToolSource/tools=] to the result of [=creating a frozen array=] from « »
+   in |toolSource|'s [=relevant realm=].
 
 1. If |fireChange| is true, then [=queue a global task=] on the [=webmcp task source=] given
    |toolSource|'s [=relevant global object=] to [=fire an event=] named {{ToolSource/change}} at
