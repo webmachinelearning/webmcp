@@ -104,6 +104,8 @@ spec: html; urlPrefix: https://html.spec.whatwg.org/C
       text: active window
     text: make active; url: make-active
     text: mark a document as destroyed; url: mark-a-document-as-destroyed
+    for: Document
+      text: salvageable; url: concept-document-salvageable
   type: abstract-op
     text: StructuredSerializeInternal; url: structuredserializeinternal
 spec: SECURE-CONTEXTS; urlPrefix: https://w3c.github.io/webappsec-secure-contexts/
@@ -529,14 +531,22 @@ follows:
    [=Document/browsing context=] to null. They can both run for the same {{Document}}, so these
    steps have to be safe to run twice.
 
-1. [=list/For each=] |toolSource| of |document|'s [=Document/tool source list=], [=stop observing=]
-   given |toolSource| and false.
+1. If |document|'s [=Document/salvageable=] state is false:
 
-   Note: No {{ToolSource/change}} event is fired for a {{ToolSource}} whose own {{Document}} goes
-   away, but its {{ToolSource/tools}} are emptied synchronously, which script that holds on to the
-   {{ToolSource}} from another {{Document}} can observe.
+   1. [=list/For each=] |toolSource| of |document|'s [=Document/tool source list=], [=stop
+      observing=] given |toolSource| and false.
 
-1. [=list/Remove=] all [=list/items=] from |document|'s [=Document/tool source list=].
+   1. [=list/Remove=] all [=list/items=] from |document|'s [=Document/tool source list=].
+
+   <div class=note>
+    <p>No {{ToolSource/change}} event is fired for a {{ToolSource}} whose own {{Document}} goes
+    away, but its {{ToolSource/tools}} are emptied synchronously, which script that holds on to the
+    {{ToolSource}} from another {{Document}} can observe.</p>
+
+    <p>A {{Document}} that is [=Document/salvageable=] is being put in the back/forward cache, and
+    might be made [=Document/fully active=] again. Its {{ToolSource}}s keep observing: the tasks
+    queued to [=apply tool definitions=] to them run once it is.</p>
+   </div>
 
 1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
 
