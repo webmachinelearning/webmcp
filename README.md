@@ -111,7 +111,7 @@ The proposed API will not conflict with existing automation techniques. If an ag
 
 WebMCP is structured around three `SecureContext` interfaces:
 
-- **`window.toolManager` (`ToolManager`)** — Registers tools on the current document, signals async tool readiness, and emits execution lifecycle events (`toolactivated`, `toolcancel`).
+- **`window.toolManager` (`ToolManager`)** — Registers tools on the current document and signals async tool readiness.
 - **`new ToolSource(windowProxy, options)` (`ToolSource`)** — Tracks the tools exposed by a target browsing context (`iframe.contentWindow`, `window.parent`, `window.top`, `window.opener`, or `window.open()`) across navigations and BFCache restores.
 - **`Tool`** — An immutable snapshot handle in the caller's realm bound to one specific tool registration, with `tool.execute(input, options)` to run it.
 
@@ -197,7 +197,7 @@ await window.toolManager.registerTool({
 
 Input must still be an `object` (omitted input defaults to `{}`), while the return value can be any structured-cloneable JavaScript value—including `undefined`, `Blob`, `Map`, `Set`, `Date`, `ArrayBuffer`, or `ImageData`. Transfer lists are not supported yet ([Issue #432](https://github.com/webmachinelearning/webmcp/issues/432)).
 
-### Lifecycle: Unregistration, Readiness, and Events
+### Lifecycle: Unregistration, Readiness, and Cancellation
 
 - **Unregistering (`options.signal`):** Pass an `AbortSignal` to `registerTool()`; aborting it unregisters the tool without cancelling invocations that are already in flight. To change a tool's description or schemas, abort the old registration and register a new one.
 - **Async tool readiness (`waitForToolsUntil`):** If your app registers tools asynchronously on startup, call `window.toolManager.waitForToolsUntil(promise)` so browser agents wait (up to an implementation-defined timeout) before querying the initial tool list. Calling it multiple times extends readiness until all passed promises settle.
@@ -208,16 +208,7 @@ window.toolManager.waitForToolsUntil(
 );
 ```
 
-- **Handling cancellation & execution events:** Every `execute(inputObject, { signal })` invocation receives an `AbortSignal` that aborts if the caller cancels. `window.toolManager` also fires `toolactivated` (`ToolActivatedEvent`, with `.toolName`) when a tool begins executing and `toolcancel` (`ToolCancelEvent`, with `.toolName`) if an in-flight execution is cancelled:
-
-```js
-window.toolManager.addEventListener("toolactivated", (e) => {
-  showAgentBanner(`Running ${e.toolName}…`);
-});
-window.toolManager.addEventListener("toolcancel", (e) => {
-  showAgentBanner(`Cancelled ${e.toolName}`);
-});
-```
+- **Handling cancellation:** Every `execute(inputObject, { signal })` invocation receives an `AbortSignal` that aborts if the caller cancels.
 
 ## Discovering and Executing Tools (`ToolSource` and `Tool`)
 

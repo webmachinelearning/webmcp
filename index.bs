@@ -449,9 +449,6 @@ A <dfn>pending tool execution</dfn> is a [=struct=] with the following [=struct/
   : <dfn>target document</dfn>
   :: a {{Document}}.
 
-  : <dfn>tool name</dfn>
-  :: a [=string=].
-
   : <dfn>completion steps</dfn>
   :: an algorithm that takes a [=serialized tool value=]-or-null, a [=tool execution
      error=]-or-null, and a [=tool rejection=]-or-null.
@@ -507,11 +504,6 @@ To <dfn>cancel a pending tool execution</dfn> given a [=traversable navigable=] 
 
    1. [=AbortController/signal abort|Signal abort=] on |localExecution|'s [=local pending tool
       execution/abort controller=].
-
-   1. [=Fire an event=] named {{ToolManager/toolcancel}} at |targetDocument|'s
-      [=Document/associated ToolManager|associated <code>ToolManager</code>=], using
-      {{ToolCancelEvent}}, with its {{ToolCancelEvent/toolName}} attribute initialized to
-      |execution|'s [=pending tool execution/tool name=].
 
 </div>
 
@@ -935,10 +927,6 @@ To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a
        1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to run |completionSteps|
           given null, [=tool execution error/tool rejected=], and |rejection|.
 
-1. [=Fire an event=] named {{ToolManager/toolactivated}} at |targetDocument|'s [=Document/associated
-   ToolManager|associated <code>ToolManager</code>=], using {{ToolActivatedEvent}}, with its
-   {{ToolActivatedEvent/toolName}} attribute initialized to |tool|'s {{ToolManagerTool/name}}.
-
 </div>
 
 <div algorithm>
@@ -1078,18 +1066,15 @@ Note: {{Window/toolManager}} is not `[SameObject]`, because a {{Window}} object 
 
 <h3 id="tool-manager-interface">ToolManager Interface</h3>
 
-The {{ToolManager}} interface lets a {{Document}} register tools, handle their execution, and
-control when they are ready. It is obtained from {{Window/toolManager}}. Tools registered with it
-are discovered with {{ToolSource}}, and executed with {{Tool/execute()}}.
+The {{ToolManager}} interface lets a {{Document}} register tools and control when they are ready.
+It is obtained from {{Window/toolManager}}. Tools registered with it are discovered with
+{{ToolSource}}, and executed with {{Tool/execute()}}.
 
 <xmp class="idl">
 [Exposed=Window, SecureContext]
-interface ToolManager : EventTarget {
+interface ToolManager {
   Promise<undefined> registerTool(ToolManagerTool tool, optional ToolManagerRegisterToolOptions options = {});
   undefined waitForToolsUntil(Promise<any> promise);
-
-  attribute EventHandler ontoolactivated;
-  attribute EventHandler ontoolcancel;
 };
 </xmp>
 
@@ -2299,9 +2284,6 @@ are:
       : [=pending tool execution/target document=]
       :: |targetDocument|
 
-      : [=pending tool execution/tool name=]
-      :: |tool definition|'s [=tool definition/name=]
-
       : [=pending tool execution/completion steps=]
       :: |completionSteps|
 
@@ -2458,68 +2440,6 @@ that must be supported, as [=event handler IDL attributes=], by all {{ToolSource
       <td><dfn attribute for="ToolSource">onchange</dfn>
       <td><dfn event for="ToolSource">change</dfn>
 </table>
-
-The following are the [=event handlers=] (and their corresponding [=event handler event types=])
-that must be supported, as [=event handler IDL attributes=], by all {{ToolManager}} objects:
-
-<table>
-  <thead>
-    <tr>
-      <th>[=Event handler=]
-      <th>[=Event handler event type=]
-  <tbody>
-    <tr>
-      <td><dfn attribute for="ToolManager">ontoolactivated</dfn>
-      <td><dfn event for="ToolManager">toolactivated</dfn>
-    <tr>
-      <td><dfn attribute for="ToolManager">ontoolcancel</dfn>
-      <td><dfn event for="ToolManager">toolcancel</dfn>
-</table>
-
-<h4 id="tool-activated-event">ToolActivatedEvent Interface</h4>
-
-The {{ToolActivatedEvent}} interface represents a {{ToolManager/toolactivated}} event that is
-dispatched at a {{ToolManager}} object after a tool's {{ToolManagerTool/execute}} callback is
-invoked.
-
-<xmp class="idl">
-[Exposed=Window, SecureContext]
-interface ToolActivatedEvent : Event {
-  constructor(DOMString type, optional ToolActivatedEventInit eventInitDict = {});
-  readonly attribute DOMString toolName;
-};
-
-dictionary ToolActivatedEventInit : EventInit {
-  DOMString toolName = "";
-};
-</xmp>
-
-<dl class="domintro" dfn-type=attribute dfn-for=ToolActivatedEvent>
-  : <dfn>toolName</dfn>
-  :: Returns the name of the tool whose execution has started.
-</dl>
-
-<h4 id="tool-cancel-event">ToolCancelEvent Interface</h4>
-
-The {{ToolCancelEvent}} interface represents a {{ToolManager/toolcancel}} event that is dispatched
-at a {{ToolManager}} object when the execution of a tool is cancelled.
-
-<xmp class="idl">
-[Exposed=Window, SecureContext]
-interface ToolCancelEvent : Event {
-  constructor(DOMString type, optional ToolCancelEventInit eventInitDict = {});
-  readonly attribute DOMString toolName;
-};
-
-dictionary ToolCancelEventInit : EventInit {
-  DOMString toolName = "";
-};
-</xmp>
-
-<dl class="domintro" dfn-type=attribute dfn-for=ToolCancelEvent>
-  : <dfn>toolName</dfn>
-  :: Returns the name of the tool whose execution was cancelled.
-</dl>
 
 <h3 id="permissions-policy">Permissions policy integration</h3>
 
