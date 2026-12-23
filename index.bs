@@ -1898,6 +1898,11 @@ are:
    leave its [=agent cluster=], like a {{SharedArrayBuffer}}, serializes, but only deserializes in a
    tool whose document is in the same [=agent cluster=] as |callerDocument|.
 
+   Note: Chromium's implementation currently diverges here due to an implementation bug
+   ([crbug.com/599870740](https://crbug.com/599870740)), rejecting values locked to an [=agent
+   cluster=] (such as {{SharedArrayBuffer}} or `WebAssembly.Module`) even between documents in the
+   same [=agent cluster=], on both the input and result sides.
+
    Issue(#432): Support transferring values, like `postMessage()`'s `transfer` option does, for both
    the input and the result. Until then, a [=transferable object=] that can't be cloned, like a
    {{MessagePort}}, throws a "{{DataCloneError}}" {{DOMException}} here, and an {{ArrayBuffer}} is
