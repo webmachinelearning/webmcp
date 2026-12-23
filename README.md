@@ -173,7 +173,7 @@ await window.toolManager.registerTool({
 });
 ```
 
-`registerTool()` returns a `Promise<undefined>` that resolves once the browser records the registration. It rejects with `InvalidStateError` (inactive document, duplicate or invalid `name`, or empty `description`), `TypeError` (invalid/unserializable schema object), `SecurityError` (non-trustworthy origin in `exposedTo`), or `signal.reason` if `options.signal` is already aborted.
+`registerTool()` returns a `Promise<undefined>` that resolves once the browser records the registration. It rejects with `InvalidStateError` (inactive document, duplicate or invalid `name`, or empty `description`), `TypeError` (invalid/unserializable schema object), `SecurityError` (non-trustworthy origin in `exposedTo` or `compositionUnderAncestors`, or `"*"` mixed with origins), or `signal.reason` if `options.signal` is already aborted.
 
 ### Generic Web-to-Web Tools (Structured-Cloneable I/O)
 
@@ -292,10 +292,18 @@ Cross-origin tool sharing requires **two-sided opt-in**:
 
 WebMCP's APIs are available in every secure-context document, including cross-origin iframes; no permissions policy gates them. Which documents can discover and run a tool is controlled only by `exposedTo` and `fromOrigins`.
 
-Exposing an iframe's tools to the browser's built-in agent is a separate decision. It requires the embedder to delegate the [`tool-composition` Permissions Policy](https://webmachinelearning.github.io/webmcp/#permissions-policy) feature, which is enabled for same-origin iframes by default:
+Exposing an iframe's tools to the browser's built-in agent is a separate decision, and requires opt-in from both sides. The embedder delegates the [`tool-composition` Permissions Policy](https://webmachinelearning.github.io/webmcp/#permissions-policy) feature, which is enabled for same-origin iframes by default:
 
 ```html
 <iframe src="https://chat-bot-provider.example/" allow="tool-composition"></iframe>
+```
+
+And the embedded document lists the cross-origin ancestors it accepts in `compositionUnderAncestors` (`["*"]` accepts any ancestor; the default, `[]`, only allows same-origin ancestors):
+
+```js
+await window.toolManager.registerTool({ /* ... */ }, {
+  compositionUnderAncestors: ["https://app.example"]
+});
 ```
 
 A `Permissions-Policy: tool-composition=()` header keeps the tools of the page and of every iframe in it from being exposed to the built-in browser agent.
@@ -499,7 +507,7 @@ As the WebMCP proposal continues to evolve with community and stakeholder feedba
 
 - **Cross-document tool response**: How should WebMCP handle tool responses when a tool (a form submission, for example) causes the page to navigate to another document? See [Issue #135](https://github.com/webmachinelearning/webmcp/issues/135) and the [Continuations Explainer](./continuations-explainer.md).
 
-- **Built-in agent exposure by default**: <p id=built-in-agent-default-exposure>The [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) array only takes origins, but we're considering introducing a new keyword like `native-agent`, letting authors control a tool's exposure to a built-in agent. The running idea is that by default in the top-level document, a missing `exposedTo` array would expose tools to the built-in agent, and in iframes, a missing `exposedTo` array would not expose tools to the built-in agent (see also [Issue #389](https://github.com/webmachinelearning/webmcp/issues/389)). Relatedly, we are exploring narrowing the `"tools"` permissions policy into a `"user-agent-tools"` policy that gates only browser-agent exposure, leaving Web-to-Web access governed solely by `exposedTo`.</p>
+- **Built-in agent exposure by default**: <p id=built-in-agent-default-exposure>The [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) array only takes origins, but we're considering introducing a new keyword like `native-agent`, letting authors control a tool's exposure to a built-in agent. The running idea is that by default in the top-level document, a missing `exposedTo` array would expose tools to the built-in agent, and in iframes, a missing `exposedTo` array would not expose tools to the built-in agent (see [Issue #406](https://github.com/webmachinelearning/webmcp/issues/406)). For cross-origin iframes, both sides already opt in through the `tool-composition` permissions policy and `compositionUnderAncestors`; Web-to-Web access is governed solely by `exposedTo` and `fromOrigins`.</p>
 
 - **Transferable/streamable tool inputs and outputs**: AI models inherently support streaming data. WebMCP should consider enabling streaming tool inputs and outputs (such as chunked generation or large data transfers) without blocking on a massive copy, as well as supporting transferable values in `Tool#execute()`. See [Issue #82](https://github.com/webmachinelearning/webmcp/issues/82), [Issue #432](https://github.com/webmachinelearning/webmcp/issues/432), [MCP discussion](https://github.com/modelcontextprotocol/modelcontextprotocol/discussions/263), and [MCP Apps streaming tool inputs](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx#notifications-host--view).
 

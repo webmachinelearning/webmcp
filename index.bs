@@ -245,6 +245,12 @@ A <dfn>tool definition</dfn> is a [=struct=] with the following [=struct/items=]
 
   : <dfn>exposed origins</dfn>
   :: a [=list=] of [=origins=], initially [=list/empty=].
+
+  : <dfn>composition under ancestors</dfn>
+  :: either "<code>any</code>" or a [=list=] of [=origins=], initially [=list/empty=].
+
+     Note: This controls which ancestors the tool's {{Document}} can have for the tool to be
+     exposed to the [=browser agent=]; see [[#browser-agent-exposure]].
 </dl>
 
 A <dfn>natural language properties</dfn> is a [=struct=] with the following [=struct/items=]:
@@ -1253,6 +1259,22 @@ are:
 
    1. [=list/Append=] |parsedURL|'s [=url/origin=] to |exposed origins|.
 
+1. Let |composition under ancestors| be an empty [=list=] of [=origins=].
+
+1. If |options|'s {{ToolManagerRegisterToolOptions/compositionUnderAncestors}} is « "<code>*</code>"
+   », then set |composition under ancestors| to "<code>any</code>".
+
+1. Otherwise, [=list/for each=] |origin| of |options|'s
+   {{ToolManagerRegisterToolOptions/compositionUnderAncestors}}:
+
+   1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
+
+   1. If |parsedURL| is failure or its [=url/origin=] is not [$is origin potentially
+      trustworthy?|potentially trustworthy$], then return [=a promise rejected with=] a
+      "{{SecurityError}}" {{DOMException}}.
+
+   1. [=list/Append=] |parsedURL|'s [=url/origin=] to |composition under ancestors|.
+
 1. Let |promise| be [=a new promise=] created in [=this=]'s [=relevant realm=].
 
 1. Let |tool id| be a new [=unique internal value=].
@@ -1287,6 +1309,9 @@ are:
 
    : [=tool definition/exposed origins=]
    :: |exposed origins|
+
+   : [=tool definition/composition under ancestors=]
+   :: |composition under ancestors|
 
 1. Set |tool map|[|tool id|] to |tool definition|.
 
@@ -1477,6 +1502,7 @@ itself.
 <xmp class="idl">
 dictionary ToolManagerRegisterToolOptions {
   sequence<USVString> exposedTo = [];
+  sequence<USVString> compositionUnderAncestors = [];
   AbortSignal signal;
 };
 </xmp>
@@ -1485,6 +1511,13 @@ dictionary ToolManagerRegisterToolOptions {
   : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/exposedTo}}"]</code>
   :: An array of origins that control which documents this tool is exposed to. An empty list only
      exposes the tool to same-origin documents.
+
+  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/compositionUnderAncestors}}"]</code>
+  :: An array of origins that this document's ancestors can have for the tool to be exposed to the
+     [=browser agent=] together with the ancestors' tools and content; see
+     [[#browser-agent-exposure]]. Every ancestor needs to be same-origin with this document or have
+     an origin in the list. An empty list allows only same-origin ancestors, and a list with only
+     "<code>*</code>" allows ancestors of any origin.
 
   : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/signal}}"]</code>
   :: An {{AbortSignal}} that unregisters the tool when aborted.
@@ -2560,6 +2593,19 @@ lt="is exposed to the browser agent">is exposed to the browser agent</dfn>, run 
    separate feature under consideration in
    [Issue #406](https://github.com/webmachinelearning/webmcp/issues/406).
 
+1. If |tool|'s [=tool definition/composition under ancestors=] is "<code>any</code>", then return
+   true.
+
+1. [=list/For each=] [=navigable=] |ancestor| of |document|'s [=Document/ancestor navigables=]:
+
+   1. Let |ancestorOrigin| be |ancestor|'s [=navigable/active document=]'s [=Document/origin=].
+
+   1. If |ancestorOrigin| is [=same origin=] with |document|'s [=Document/origin=], then
+      [=iteration/continue=].
+
+   1. If |tool|'s [=tool definition/composition under ancestors=] does not [=list/contain=] an
+      [=origin=] that is [=same origin=] with |ancestorOrigin|, then return false.
+
 1. Return true.
 
 </div>
@@ -3161,7 +3207,7 @@ await window.toolManager.registerTool(
 The [=browser agent=] acts on a page as a whole, so the tools of an embedded cross-origin
 {{Document}} are composed with the tools and content of its ancestors. This is a separate trust
 decision from exposing tools to other {{Document}}s with
-{{ToolManagerRegisterToolOptions/exposedTo}}, so it is controlled separately (see
+{{ToolManagerRegisterToolOptions/exposedTo}}, so it also requires opt-in from both sides (see
 [[#browser-agent-exposure]]):
 
 <ol>
@@ -3173,10 +3219,35 @@ decision from exposing tools to other {{Document}}s with
     example with <code>&lt;iframe allow="tool-composition"&gt;</code>. This lets a page keep the tools
     of ads, widgets, or other third-party content from representing the page's capabilities.
   </li>
+  <li>
+    <strong>Embedded Document Opt-In
+    ({{ToolManagerRegisterToolOptions/compositionUnderAncestors}})</strong>: Embedding is allowed by
+    default, unless a {{Document}} opts out (for example with the CSP
+    <code>frame-ancestors</code> directive). Without its own opt-in, a {{Document}} embedded by an
+    attacker's page could have its tools used by the [=browser agent=] alongside attacker-controlled
+    content. So a tool is only exposed to the [=browser agent=] if every ancestor is [=same origin=]
+    with the tool's {{Document}} or is listed in the tool's
+    {{ToolManagerRegisterToolOptions/compositionUnderAncestors}}.
+  </li>
 </ol>
 
-Issue(#389): Let an embedded {{Document}} choose which cross-origin ancestors its tools can be
-composed under.
+```js
+// 1. Parent document (https://app.example.com) delegates the "tool-composition" feature:
+//    <iframe src="https://widget.example.org" allow="tool-composition">
+
+// 2. Child iframe (https://widget.example.org) allows its tool to be composed under
+//    the parent origin:
+await window.toolManager.registerTool(
+  {
+    name: "generate-chart",
+    naturalLanguageProperties: { /* ... */ },
+    execute: async ({ data }) => { /* ... */ }
+  },
+  {
+    compositionUnderAncestors: ["https://app.example.com"]
+  }
+);
+```
 
 <h5 id="same-origin-residual-risks">Residual Risks</h5>
 

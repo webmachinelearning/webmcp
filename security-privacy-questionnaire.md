@@ -4,6 +4,8 @@
 
 WebMCP exposes author-defined tool metadata and tool return values to the built-in AI agent. It does not expose new information about the user or their environment to origins.
 
+A cross-origin iframe's tools are only exposed to the built-in agent if the embedder delegates the [`"tool-composition"`](https://webmachinelearning.github.io/webmcp/#permissiondef-tool-composition) permission policy to it, and the tool allows every cross-origin ancestor in [`compositionUnderAncestors`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-compositionunderancestors).
+
 Cross-origin iframes may discover these tools only if the tool author explicitly opts in via [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto).
 
 > 02. Do features in your specification expose the minimum amount of information necessary to implement the intended functionality?
@@ -46,7 +48,7 @@ No. While the API introduces a communication channel to agents that could have a
 
 > 10. Do features in this specification enable new script execution/loading mechanisms?
 
-Yes, it introduces a new script invocation mechanism. Cross-origin documents authorized via [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto), as well as built-in agents, can directly invoke a tool's [`execute`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagertool-execute) callback with structured, schema-conforming arguments. 
+Yes, it introduces a new script invocation mechanism. Cross-origin documents authorized via [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto), as well as built-in agents (for tools exposed to them through [`"tool-composition"`](https://webmachinelearning.github.io/webmcp/#permissiondef-tool-composition) and [`compositionUnderAncestors`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-compositionunderancestors)), can directly invoke a tool's [`execute`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagertool-execute) callback with structured, schema-conforming arguments. 
 
 These callbacks are ordinary JavaScript running in the registering document's existing realm, no new script content can be loaded.
 
@@ -73,6 +75,8 @@ None.
 The APIs are available in first-party and third-party contexts alike, including cross-origin iframes. A tool is only discoverable and invokable by [same origin](https://html.spec.whatwg.org/multipage/browsers.html#same-origin) documents by default. For a cross-origin document to discover and invoke it, the tool must list that document's origin in [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto), and the discovering document must list the tool's origin in [`fromOrigins`](https://webmachinelearning.github.io/webmcp/#dom-modelcontextgettooloptions-fromorigins).
 
 Exposure of a cross-origin iframe's tools to the browser's built-in agent is gated by the [`"tool-composition"`](https://webmachinelearning.github.io/webmcp/#permissiondef-tool-composition) permission policy, which is allowed in top-level documents and same-origin descendants by default. Embedders can use it to choose which iframes' tools are exposed.
+
+Tool authors in cross-origin iframes also opt in: a tool is only exposed to the built-in agent if every ancestor is same origin with the tool's document or listed in the tool's [`compositionUnderAncestors`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-compositionunderancestors).
 
 Whether tool authors can explicitly control if a tool with natural language properties should be exposed to the browser's built-in agent, for example through a `native-agent` keyword, is an open design question tracked in [#406](https://github.com/webmachinelearning/webmcp/issues/406).
 
@@ -103,7 +107,7 @@ Note: this behavior is not yet spec'd but is the intended direction.
 
 > 20. Does your spec define when and how new kinds of errors should be raised?
 
-Yes. `registerTool()` throws `InvalidStateError` for inactive documents, duplicate names, or invalid name/description; `SecurityError` for non-trustworthy [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) origins; and `TypeError` when `inputSchema` or `outputSchema` serialization fails. These errors only reflect the page's own state and inputs, so they do not leak new information.
+Yes. `registerTool()` throws `InvalidStateError` for inactive documents, duplicate names, or invalid name/description; `SecurityError` for non-trustworthy [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) or [`compositionUnderAncestors`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-compositionunderancestors) origins (including `"*"` mixed with origins); and `TypeError` when `inputSchema` or `outputSchema` serialization fails. These errors only reflect the page's own state and inputs, so they do not leak new information.
 
 > 21. Does your feature allow sites to learn about the user's use of assistive technology?
 
