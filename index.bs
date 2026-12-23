@@ -102,12 +102,20 @@ spec: html; urlPrefix: https://html.spec.whatwg.org/C
     text: browsing context group
     for: browsing context
       text: active window
+  type: abstract-op
+    text: StructuredSerializeInternal; url: structuredserializeinternal
 spec: SECURE-CONTEXTS; urlPrefix: https://w3c.github.io/webappsec-secure-contexts/
   type: abstract-op
     text: is origin potentially trustworthy?; url: is-origin-trustworthy
 spec: ECMASCRIPT; urlPrefix: https://tc39.es/ecma262/
   type: dfn
     text: is an object; url: sec-object-type
+    text: abrupt completion; url: sec-completion-record-specification-type
+    text: normal completion; url: sec-completion-record-specification-type
+    text: realm; url: sec-code-realms
+    text: agent cluster; url: sec-agent-clusters
+  type: abstract-op
+    text: Completion; url: sec-completion-ao
 </pre>
 <pre class="biblio">
 {
@@ -224,8 +232,8 @@ A <dfn>tool definition</dfn> is a [=struct=] with the following [=struct/items=]
   : <dfn>execute steps</dfn>
   :: an algorithm that takes a {{Document}} <var ignore>targetDocument</var>, a [=string=] <var
      ignore>inputArguments</var>, an algorithm <var ignore>completionSteps</var> that takes a
-     [=string=]-or-null and a [=tool execution error=]-or-null, and a [=unique internal value=]
-     <var ignore>uuid</var>.
+     [=string=]-or-null, a [=tool execution error=]-or-null, and a [=tool rejection=]-or-null, and a
+     [=unique internal value=] <var ignore>uuid</var>.
 
      Note: These steps [=invoke the execute callback=] of the {{ToolManagerTool}} passed to
      {{ToolManager/registerTool()}}.
@@ -299,7 +307,7 @@ exception name</dfn>.
     <tr>
       <td><dfn>tool rejected</dfn>
       <td>The tool's {{ToolManagerTool/execute}} callback returned a rejected {{Promise}}.
-      <td>"{{OperationError}}"
+      <td>"{{ToolExecutionError}}"
     <tr>
       <td><dfn>unserializable result</dfn>
       <td>The tool's result could not be serialized to a JSON string.
@@ -313,12 +321,76 @@ exception name</dfn>.
 <div class="note">
  <p>[=Tool execution errors=] are not exposed to the web. They exist as a spec concept to give tool
  execution algorithms a realm-agnostic set of failure reasons that correspond to {{DOMException}}
- types that <em>do</em> get exposed to the caller; the caller only ever observes the [=tool
- execution error/corresponding exception name=].</p>
+ types that <em>do</em> get exposed to the caller. For every error but [=tool execution error/tool
+ rejected=], the caller only ever observes the [=tool execution error/corresponding exception
+ name=]. [=tool execution error/Tool rejected=] is the one failure that the tool itself produces,
+ and the only one that carries data: it is accompanied by a [=tool rejection=], which the caller
+ observes as the {{ToolExecutionError}}'s {{DOMException/message}} and
+ {{ToolExecutionError/cause}}.</p>
+</div>
 
- <p>Also note that this table only tracks the list of <em>platform-defined</em>
- failures. Tool execution failures defined by tool authors can also be reported
- to the tool caller in the response JSON string.</p>
+A <dfn>tool rejection</dfn> is a [=struct=] with the following [=struct/items=]:
+
+<dl dfn-for="tool rejection">
+  : <dfn>message</dfn>
+  :: a [=string=].
+
+  : <dfn>serialized reason</dfn>
+  :: a [=Record=]-or-null.
+
+     Note: This is the result of [$StructuredSerialize$] on the value that the tool's
+     {{ToolManagerTool/execute}} callback rejected with, or null if that value could not be
+     serialized (e.g., it is, or contains, a function). It is created on the tool's event loop and
+     deserialized on the caller's, which might be in a different [=agent=].
+</dl>
+
+<div algorithm>
+To <dfn>capture a tool rejection</dfn> given a JavaScript value |reason|:
+
+1. Let |message| be the empty string.
+
+1. Let |messageSource| be |reason|.
+
+1. Let |messageAccessFailed| be false.
+
+1. If |reason| [=is an Object=], then:
+
+   1. Let |messageRecord| be [$Completion$]([$Get$](|reason|, "<code>message</code>")).
+
+   1. If |messageRecord| is an [=abrupt completion=], then set |messageAccessFailed| to true.
+
+   1. Otherwise, if |messageRecord|.\[[Value]] is not undefined, then set |messageSource| to
+      |messageRecord|.\[[Value]].
+
+1. If |messageAccessFailed| is false, then:
+
+   1. Let |stringRecord| be [$Completion$]([$ToString$](|messageSource|)).
+
+   1. If |stringRecord| is a [=normal completion=], then set |message| to |stringRecord|.\[[Value]].
+
+   Note: This takes an {{Error}}'s or {{DOMException}}'s message, falling back to the string
+   conversion of a non-object reason, like a string, or of an object without a message. Script runs
+   here (a getter, or a `toString()` method), but it is the tool's own script, running in the tool's
+   own realm, on a value it created.
+
+1. Let |serializedReason| be null.
+
+1. Let |serializeResult| be [$Completion$]([$StructuredSerialize$](|reason|)). While serializing
+   |reason|, the user agent must not attach a serialized representation of the `stack` property of
+   any {{Error}} to |serializeResult|, overriding [$StructuredSerializeInternal$]'s suggestion to do
+   so.
+
+   Note: An {{Error}}'s stack can reveal the URLs of the tool owner's scripts to a cross-origin
+   caller, including the URL of the tool owner's document, for an inline script. Unlike a
+   `postMessage()` payload, the tool's author does not choose to send |reason|: any value that the
+   tool rejects with ends up here, including an exception that the tool did not anticipate.
+
+1. If |serializeResult| is a [=normal completion=], then set |serializedReason| to
+   |serializeResult|.\[[Value]].
+
+1. Return a new [=tool rejection=] whose [=tool rejection/message=] is |message| and whose [=tool
+   rejection/serialized reason=] is |serializedReason|.
+
 </div>
 
 <h3 id="pending-tool-executions">Pending tool executions</h3>
@@ -336,7 +408,8 @@ A <dfn>pending tool execution</dfn> is a [=struct=] with the following [=struct/
   :: a [=string=].
 
   : <dfn>completion steps</dfn>
-  :: an algorithm that takes a [=string=]-or-null and a [=tool execution error=]-or-null.
+  :: an algorithm that takes a [=string=]-or-null, a [=tool execution error=]-or-null, and a [=tool
+     rejection=]-or-null.
 </dl>
 
 A [=traversable navigable=] has a <dfn for="traversable navigable">pending tool executions
@@ -424,8 +497,8 @@ follows:
 
       1. <p id=target-destroyed-cleanup>If |document| is |execution|'s [=pending tool
          execution/target document=] and is not |execution|'s [=pending tool execution/caller
-         document=], then run |execution|'s [=pending tool execution/completion steps=] given null
-         and [=tool execution error/target document unloaded=].</p>
+         document=], then run |execution|'s [=pending tool execution/completion steps=] given null,
+         [=tool execution error/target document unloaded=], and null.</p>
 
          Note: This removes |execution| from the [=traversable navigable/pending tool executions
          map=].
@@ -533,7 +606,8 @@ To <dfn>update the tools ready state</dfn> given a {{Document}} |document|, run 
 The <dfn>tool execute steps</dfn>, given a [=unique internal value=] |toolId|, a {{Document}}
 |targetDocument|, a [=string=] |inputArguments|, an algorithm |completionSteps|, and a [=unique
 internal value=] |uuid|, are as follows. The |completionSteps| algorithm takes a [=string=]-or-null
-<var ignore>result</var> and a [=tool execution error=]-or-null <var ignore>error</var>.
+<var ignore>result</var>, a [=tool execution error=]-or-null <var ignore>error</var>, and a [=tool
+rejection=]-or-null <var ignore>rejection</var>.
 
 1. [=Assert=]: these steps are running on |targetDocument|'s [=relevant agent=]'s [=agent/event
    loop=].
@@ -541,8 +615,8 @@ internal value=] |uuid|, are as follows. The |completionSteps| algorithm takes a
 1. Let |toolMap| be |targetDocument|'s [=Document/associated ToolManager|associated
    <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool manager/tool map=].
 
-1. If |toolMap|[|toolId|] does not [=map/exist=], then run |completionSteps| given null and
-   [=tool execution error/tool not found=], and abort these steps.
+1. If |toolMap|[|toolId|] does not [=map/exist=], then run |completionSteps| given null, [=tool
+   execution error/tool not found=], and null, and abort these steps.
 
    <div class=note>
     <p>This protects against a race between tool unregistration and execution: the tool might have
@@ -661,10 +735,10 @@ internal value=] |uuid|, run these steps:
           execution error/target document unloaded=], so the result, or the failure to serialize
           it, is dropped rather than racing them.
 
-       1. If |serializationError| is not null, then run |completionSteps| given null and
-          |serializationError|, and abort these steps.
+       1. If |serializationError| is not null, then run |completionSteps| given null,
+          |serializationError|, and null, and abort these steps.
 
-       1. Run |completionSteps| given |serializedResult| and null.
+       1. Run |completionSteps| given |serializedResult|, null, and null.
 
    - If |toolPromise| was rejected with reason |r|, then:
 
@@ -678,7 +752,15 @@ internal value=] |uuid|, run these steps:
 
        1. [=map/Remove=] |localExecutions|[|uuid|].
 
-       1. Run |completionSteps| given null and [=tool execution error/tool rejected=].
+       1. Let |rejection| be the result of [=capturing a tool rejection=] given |r|.
+
+       1. If |targetDocument| is not [=Document/fully active=], then abort these steps.
+
+          Note: [=Capturing a tool rejection=] runs script, like serializing a result does, and the
+          same reasoning applies: <a href=#target-destroyed-cleanup>this specification's unloading
+          document cleanup steps</a> settle the caller's {{Tool/execute()}} promise.
+
+       1. Run |completionSteps| given null, [=tool execution error/tool rejected=], and |rejection|.
 
 1. [=Fire an event=] named {{ToolManager/toolactivated}} at |targetDocument|'s [=Document/associated
    ToolManager|associated <code>ToolManager</code>=], using {{ToolActivatedEvent}}, with its
@@ -1293,6 +1375,42 @@ is.
   ```
 </div>
 
+<div class=example id=handling-a-tool-rejection>
+  A tool reports that it could not, or would not, do what it was asked by rejecting (or throwing),
+  as it would from any other asynchronous function. The caller tells that apart from a failure to
+  execute the tool at all by the type of the rejection: a {{ToolExecutionError}} represents a
+  userland error in the tool, and is worth passing on to the model, while any other error is the
+  platform rejecting the tool call or its response for various reasons.
+
+  ```js
+  // -- Tool owner document. --
+  window.toolManager.registerTool({
+    name: "book_table",
+    naturalLanguageProperties: {...},
+    async execute({date, partySize}) {
+      if (new Date(date) < Date.now()) {
+        throw new RangeError("date has to be in the future");
+      }
+      return await bookTable(date, partySize);
+    },
+  });
+
+  // -- Executing document. --
+  try {
+    return await tool.execute({date, partySize});
+  } catch (e) {
+    if (e instanceof ToolExecutionError) {
+      // e.message === "date has to be in the future", and e.cause is a
+      // RangeError with that message, cloned into this document's realm.
+      return feedToModel(`Tool failed: ${e.message}`);
+    }
+    // NotFoundError, InvalidStateError, AbortError, ...: the tool never ran
+    // to completion, so there is nothing to tell the model.
+    throw e;
+  }
+  ```
+</div>
+
 <div algorithm>
 The <dfn method for=ModelContext>getTools(<var>options</var>)</dfn> method steps are:
 
@@ -1572,8 +1690,12 @@ Each {{Tool}} object has the following associated members:
 
   : <code><var ignore>tool</var>.{{Tool/execute(inputObject, options)}}</code>
   :: Executes the tool on the document it was registered on, on behalf of the document that
-     obtained this {{Tool}}. Returns a promise that resolves to the stringified result of the
-     tool's execution.
+     obtained this {{Tool}}. Returns a promise that resolves to the stringified result of the tool's
+     execution, or rejects with a {{ToolExecutionError}} if the tool's {{ToolManagerTool/execute}}
+     callback rejected (or threw); the {{ToolExecutionError}}'s {{DOMException/message}} and
+     {{ToolExecutionError/cause}} carry the tool's rejection reason. The promise rejects with other
+     {{DOMException}}s when the tool could not be executed at all, for example a "{{NotFoundError}}"
+     {{DOMException}} if the tool is no longer registered.
 
      This {{Tool}} identifies the exact tool registration that {{ModelContext/getTools()}} returned,
      so if that tool has since been unregistered, execution fails, even if a different tool has
@@ -1742,10 +1864,14 @@ are:
       |toolId| does not exist, and when |tool definition| is not exposed to |callerOrigin|—avoids
       revealing to the caller which of these happened.
 
-   1. Let |completionSteps| be an algorithm that takes a [=string=]-or-null |result| and a
-      [=tool execution error=]-or-null |error|, and runs the following steps [=in parallel=]:
+   1. Let |completionSteps| be an algorithm that takes a [=string=]-or-null |result|, a [=tool
+      execution error=]-or-null |error|, and a [=tool rejection=]-or-null |rejection|, and runs the
+      following steps [=in parallel=]:
 
       1. [=Assert=]: exactly one of |result| and |error| is null.
+
+      1. [=Assert=]: |rejection| is null if and only if |error| is not [=tool execution error/tool
+         rejected=].
 
       1. If |targetDocument|'s [=node navigable=]'s [=navigable/traversable navigable=]'s
          [=traversable navigable/pending tool executions map=][|uuid|] does not [=map/exist=],
@@ -1768,12 +1894,33 @@ are:
          |callerDocument|'s [=relevant global object=] to [=resolve=] |promise| with |result|.
 
       1. Otherwise, [=queue a global task=] on the [=webmcp task source=] given |callerDocument|'s
-         [=relevant global object=] to [=reject=] |promise| with a {{DOMException}} whose name is
-         |error|'s [=tool execution error/corresponding exception name=].
+         [=relevant global object=] to run these steps:
 
-         Note: Passing only a [=tool execution error=] (rather than any internal JavaScript
-         exception object or message thrown in |targetDocument|) prevents leaking provider
-         implementation details or stack traces across origins.
+         1. Let |realm| be |callerDocument|'s [=relevant realm=].
+
+         1. If |error| is [=tool execution error/tool rejected=], then [=reject=] |promise| with the
+            result of [=creating a ToolExecutionError=] given |rejection| in |realm|.
+
+         1. Otherwise, [=reject=] |promise| with a [=new=] {{DOMException}} created in |realm| whose
+            name is |error|'s [=tool execution error/corresponding exception name=].
+
+         <div class="note">
+          <p>A tool's own rejection is the one failure that carries data from |targetDocument| to
+          |callerDocument|: the rejection reason's message, and a structured clone of the reason
+          itself. This is deliberate. A tool that rejects is telling its caller why it could not or
+          would not do what was asked, and an [=agent=] needs that reason to adjust and retry, pick
+          another tool, or explain the refusal to the user. Dropping it, as an opaque
+          "{{OperationError}}" would, makes a deliberate refusal indistinguishable from a crash.</p>
+
+          <p>The data crosses the origin boundary only by [$StructuredSerialize$], as a
+          `postMessage()` payload would, except that {{Error}}s lose their stacks (see [=capture a
+          tool rejection=]). So a tool author who does not want internal details to reach a
+          cross-origin caller has the same recourse as with `postMessage()`: reject with a value
+          that contains only what the caller is meant to see. Platform failures, on the other hand,
+          still reach the caller only as a [=tool execution error/corresponding exception name=],
+          which keeps a caller from probing a tool's internals, or a tool from posing as the
+          platform (see the note in [=create a ToolExecutionError=]).</p>
+         </div>
 
    1. Let |execution| be a new [=pending tool execution=], with the following [=struct/items=]:
 
@@ -1821,6 +1968,112 @@ dictionary ToolExecuteOptions {
   :: An {{AbortSignal}} that can be used to cancel the execution of the tool.
 </dl>
 
+
+<h4 id="tool-execution-error-interface">ToolExecutionError Interface</h4>
+
+A {{ToolExecutionError}} is the exception that {{Tool/execute()}} rejects with when the tool's
+{{ToolManagerTool/execute}} callback rejected (or threw). It is only ever created by the user agent;
+it has no constructor.
+
+<xmp class="idl">
+[Exposed=Window, SecureContext, Serializable]
+interface ToolExecutionError : DOMException {
+  readonly attribute any cause;
+};
+</xmp>
+
+Each {{ToolExecutionError}} has a <dfn for=ToolExecutionError>cause</dfn>, a JavaScript value,
+initially undefined.
+
+<dl class="domintro">
+  <dt><code><var ignore>error</var>.{{DOMException/message}}</code></dt>
+  <dd>
+    <p>The message of the value the tool rejected with: its `message` property if it is an {{Error}}
+    or {{DOMException}} (or any object with a `message`), otherwise its string conversion.</p>
+  </dd>
+
+  <dt><code><var ignore>error</var>.{{ToolExecutionError/cause}}</code></dt>
+  <dd>
+    <p>A structured clone of the value the tool rejected with, created in the caller's realm, so
+    that an {{Error}} stays an {{Error}} of the right type, a {{DOMException}} stays a
+    {{DOMException}}, and a plain object keeps its data. It is `undefined` if that value could not
+    be cloned (for example, a function, or an {{Error}} whose own `cause` is one).</p>
+
+    <p>This is the same `cause` that an {{Error}} created with `new Error(message, {cause})` has:
+    the underlying value that an error wraps.</p>
+  </dd>
+</dl>
+
+The <dfn attribute for=ToolExecutionError>cause</dfn> getter steps are to return [=this=]'s
+[=ToolExecutionError/cause=].
+
+{{ToolExecutionError}} objects are [=serializable objects=].
+
+<div algorithm="ToolExecutionError serialization steps">
+Their [=serialization steps=], given |value| and |serialized|, are:
+
+1. Run the {{DOMException}} [=serialization steps=] given |value| and |serialized|.
+
+1. Set |serialized|.\[[Cause]] to ? [=sub-serialization=] of |value|'s [=ToolExecutionError/cause=].
+
+   Note: Unlike when [=capturing a tool rejection=], this serializes any {{Error}}'s `stack` as
+   [$StructuredSerializeInternal$] suggests. The {{ToolExecutionError/cause}} arrived without
+   stacks, so any that are present were set, or belong to {{Error}}s that were added, by script in
+   the realm that holds the {{ToolExecutionError}}, which is sending its own stacks, as it can with
+   any {{Error}}.
+
+</div>
+
+<div algorithm="ToolExecutionError deserialization steps">
+Their [=deserialization steps=], given |serialized| and |value|, are:
+
+1. Run the {{DOMException}} [=deserialization steps=] given |serialized| and |value|.
+
+1. Set |value|'s [=ToolExecutionError/cause=] to ? [=sub-deserialization=] of
+   |serialized|.\[[Cause]].
+
+</div>
+
+Note: This lets a tool's rejection reason survive nested tool executions. If a tool executes another
+tool and rejects with the {{ToolExecutionError}} it gets, its own caller gets a
+{{ToolExecutionError}} whose {{ToolExecutionError/cause}} is a clone of that {{ToolExecutionError}},
+including its {{ToolExecutionError/cause}}.
+
+<div algorithm>
+To <dfn>create a ToolExecutionError</dfn> given a [=tool rejection=] |rejection| and a [=realm=]
+|realm|:
+
+1. Let |cause| be undefined.
+
+1. If |rejection|'s [=tool rejection/serialized reason=] is not null, then:
+
+   1. Let |deserializeResult| be [$Completion$]([$StructuredDeserialize$](|rejection|'s [=tool
+      rejection/serialized reason=], |realm|)).
+
+   1. If |deserializeResult| is a [=normal completion=], then set |cause| to
+      |deserializeResult|.\[[Value]].
+
+      Note: Deserialization can fail if, for example, the reason contains a platform object whose
+      interface is not exposed in |realm|; a {{FileSystemHandle}}, whose <a
+      href="https://fs.spec.whatwg.org/#filesystemhandle">deserialization steps</a> throw unless
+      |realm|'s origin is [=same origin=] with the origin it was serialized in; or a
+      {{SharedArrayBuffer}} or <code>WebAssembly.Module</code> while |realm| is in a different
+      [=agent cluster=]. The caller then gets the message but no cause, in the same way that
+      `postMessage()` delivers a `messageerror` event instead of a `message` event.
+
+1. Let |error| be a [=new=] {{ToolExecutionError}} created in |realm|, with its
+   [=DOMException/name=] set to "<code>ToolExecutionError</code>", its [=DOMException/message=] set
+   to |rejection|'s [=tool rejection/message=], and its [=ToolExecutionError/cause=] set to |cause|.
+
+1. Return |error|.
+
+</div>
+
+Note: Because every rejection from a tool is wrapped in a {{ToolExecutionError}}, a tool cannot make
+{{Tool/execute()}} reject with an exception that looks like one the platform produces. A tool that
+rejects with a "{{NotFoundError}}" {{DOMException}} is observed by the caller as a
+{{ToolExecutionError}} whose {{ToolExecutionError/cause}} is that {{DOMException}}, not as a
+"{{NotFoundError}}" {{DOMException}} itself.
 
 <h3 id="events">Events</h3>
 
