@@ -168,8 +168,7 @@ The caller may cancel the tool call after a token was requested (via
   discarded.  It is the developer's choice to redeem the token or not.
 
 * If the token was redeemed and the callback is executing, then the `signal`
-  passed to the callback is aborted, and a `toolcancel` event is fired at
-  `window.toolManager` in the redeeming document.
+  passed to the callback is aborted.
 
 ## Agent Behaviors
 
