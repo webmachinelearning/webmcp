@@ -636,35 +636,36 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
 1. Let |document| be |browsingContext|'s [=browsing context/active window=]'s [=associated
    Document|associated <code>Document</code>=].
 
+1. Let |ownerOrigin| be |document|'s [=Document/origin=].
+
+1. Let |toolDefinitions| be an empty [=list=].
+
+1. If |document| is [=Document/fully active=], then set |toolDefinitions| to |document|'s
+   [=Document/associated ToolManager|associated <code>ToolManager</code>=]'s [=ToolManager/internal
+   context=]'s [=tool manager/tool map=]'s [=map/values=].
+
+   Note: |document| is not [=Document/fully active=] once |browsingContext| has been discarded.
+   While it is being unloaded for a navigation, it still is, and its tools are still listed; the
+   next {{Document}} of |browsingContext| being [=make active|made active=] is what replaces them.
+
 1. [=set/For each=] |registration| of |group|'s [=browsing context group/tool source registration
    set=]:
 
    1. If |registration|'s [=tool source registration/source browsing context=] is not
       |browsingContext|, then [=iteration/continue=].
 
+   1. Let |observerOrigin| be |registration|'s [=tool source registration/observer document=]'s
+      [=Document/origin=].
+
    1. Let |definitions| be an empty [=list=].
 
-   1. If |document| is [=Document/fully active=], then:
+   1. If |ownerOrigin| is [=same origin=] with |observerOrigin|, or |registration|'s [=tool source
+      registration/from origins=] [=list/contains=] |ownerOrigin|, then [=list/for each=]
+      |definition| of |toolDefinitions|:
 
-      Note: |document| is not [=Document/fully active=] once |browsingContext| has been discarded.
-      While it is being unloaded for a navigation, it still is, and its tools are still listed; the
-      next {{Document}} of |browsingContext| being [=make active|made active=] is what replaces
-      them.
-
-      1. Let |ownerOrigin| be |document|'s [=Document/origin=].
-
-      1. Let |observerOrigin| be |registration|'s [=tool source registration/observer document=]'s
-         [=Document/origin=].
-
-      1. If |ownerOrigin| is [=same origin=] with |observerOrigin|, or |registration|'s [=tool
-         source registration/from origins=] [=list/contains=] |ownerOrigin|, then [=list/for each=]
-         |definition| of |document|'s [=Document/associated ToolManager|associated
-         <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool manager/tool
-         map=]'s [=map/values=]:
-
-         1. If [=tool is exposed to an origin=] given |ownerOrigin|, |definition|'s [=tool
-            definition/exposed origins=], and |observerOrigin| returns true, then [=list/append=]
-            |definition| to |definitions|.
+      1. If [=tool is exposed to an origin=] given |ownerOrigin|, |definition|'s [=tool
+         definition/exposed origins=], and |observerOrigin| returns true, then [=list/append=]
+         |definition| to |definitions|.
 
    1. [=Queue a global task=] on the [=webmcp task source=] given |registration|'s [=tool source
       registration/observer document=]'s [=relevant global object=] to [=apply tool definitions=]
