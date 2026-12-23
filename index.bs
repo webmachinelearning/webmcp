@@ -657,8 +657,8 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
 
    1. Let |definitions| be an empty [=list=].
 
-   1. If |ownerOrigin| is [=same origin=] with |observerOrigin|, or |registration|'s [=tool source
-      registration/from origins=] [=list/contains=] |ownerOrigin|, then [=list/for each=]
+   1. If |ownerOrigin| is [=same origin=] with |observerOrigin|, or with an [=origin=] in
+      |registration|'s [=tool source registration/from origins=], then [=list/for each=]
       |definition| of |toolDefinitions|:
 
       1. If [=tool is exposed to an origin=] given |ownerOrigin|, |definition|'s [=tool
