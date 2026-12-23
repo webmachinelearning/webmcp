@@ -1,79 +1,62 @@
 # WebMCP 🧪
 
-WebMCP lets web pages expose client-side JavaScript functions as **tools** that can be discovered and invoked in a browser-mediated, origin-aware way—both by **AI agents** (built into the browser, running in extensions, or embedded in pages/iframes) and by **other web documents** as a structured-clone RPC primitive.
+WebMCP makes it easy for web pages to expose their functionality as callable **tools**—regular JavaScript functions that can be discovered and run cleanly inside the browser.
 
-- **[Specification](https://webmachinelearning.github.io/webmcp/)** · **[Implementation Status](./implementation-status.md)** · **[Best Practices](#best-practices)**
-- **Packages:** [`webmcp-types`](https://www.npmjs.com/package/webmcp-types) (TypeScript definitions) · [`@w3c/webmcp-polyfill`](https://www.npmjs.com/package/@w3c/webmcp-polyfill) (polyfill)
-- A complementary [declarative HTML `<form>` API](./declarative-api-explainer.md) is also being explored separately.
+That unlocks two things with a single, lightweight API:
+
+- **AI agent collaboration:** Give browser-integrated agents, extensions, and embedded assistants structured, reliable actions on your page—reusing your existing client-side code and keeping the visible UI in sync, instead of relying on brittle DOM scraping or a separate backend MCP server.
+- **Cross-window function calling:** Call functions directly across iframes and windows with rich JavaScript values (`Blob`, `Map`, `Date`, and more), without hand-rolling `postMessage()` protocols.
+
+**[Specification](https://webmachinelearning.github.io/webmcp/)** · **[Implementation Status](./implementation-status.md)** · **[Best Practices](#best-practices)** · **[`webmcp-types`](https://www.npmjs.com/package/webmcp-types)** · **[`@w3c/webmcp-polyfill`](https://www.npmjs.com/package/@w3c/webmcp-polyfill)**
 
 ## Quick Start
 
-Register a tool on `window.toolManager` (add `naturalLanguageProperties` to expose it to AI agents; omit it for generic Web-to-Web RPC):
+A page registers tools on `window.toolManager`. Adding `naturalLanguageProperties` describes the tool for AI agents (with JSON schemas for its inputs and outputs), while omitting it registers a plain Web-to-Web tool that can pass any structured-cloneable value.
 
 ```js
-// Provider document (e.g., https://app.example)
-const controller = new AbortController();
-
+// Register a tool on your page
 await window.toolManager.registerTool({
   name: "add-todo",
   naturalLanguageProperties: {
-    title: "Add Todo",
     description: "Add a new item to the user's active todo list.",
     inputSchema: {
       type: "object",
-      properties: {
-        text: { type: "string", description: "The todo item text." },
-      },
+      properties: { text: { type: "string" } },
       required: ["text"],
     },
     outputSchema: {
       type: "object",
-      properties: {
-        id: { type: "string" },
-        text: { type: "string" },
-      },
-      required: ["id", "text"],
+      properties: { id: { type: "string" }, text: { type: "string" } },
     },
   },
-  async execute({ text }, { signal }) {
-    const item = await addTodoItem(text, { signal });
-    return { id: item.id, text: item.text };
+  async execute({ text }) {
+    return await addTodoItem(text);
   },
-}, {
-  exposedTo: ["https://agent.example"],
-  signal: controller.signal,
 });
-
-// Unregister later when the tool is no longer applicable:
-// controller.abort();
 ```
 
-Discover and invoke tools from another browsing context with `ToolSource` and `Tool#execute()`:
+Built-in browser agents can now discover and invoke `add-todo` directly. Alternatively, another frame or window can discover and call tools using `ToolSource`:
 
 ```js
-// Consumer document (e.g., https://agent.example)
-const source = new ToolSource(window.parent, {
-  fromOrigins: ["https://app.example"],
-});
+// Discover and call tools exposed by another window (e.g., an iframe or parent).
+const source = new ToolSource(iframe.contentWindow);
 
 source.addEventListener("change", async () => {
   const addTodo = source.tools.find((t) => t.name === "add-todo");
   if (!addTodo) return;
 
-  try {
-    const result = await addTodo.execute({ text: "Buy groceries" });
-    console.log("Created todo:", result);
-  } catch (err) {
-    if (err instanceof ToolExecutionError) {
-      // Userland failure from the tool itself — safe to surface to the model.
-      console.warn("Tool rejected:", err.message, err.cause);
-    } else {
-      // Platform/transport error (e.g. NotFoundError, AbortError, DataCloneError).
-      console.error("Execution failed:", err);
-    }
-  }
+  const result = await addTodo.execute({ text: "Buy groceries" });
+  console.log("Created todo:", result);
 });
 ```
+
+This is the core loop:
+
+1. Register tools with `window.toolManager`.
+2. Track a browsing context's tools with `ToolSource`.
+3. Invoke discovered tools with `tool.execute()`.
+
+The rest of this explainer walks through the motivation, lifecycle, cross-origin controls, error handling, and best practices.
 
 ## Motivation and Use Cases
 
