@@ -633,10 +633,16 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
 
 1. Let |toolDefinitions| be an empty [=list=].
 
+1. Let |toolsReady| be false.
+
 1. If |document| is [=Document/fully active=] and has not been [=mark a document as
-   destroyed|marked as destroyed=], then set |toolDefinitions| to |document|'s [=Document/associated
-   ToolManager|associated <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool
-   manager/tool map=]'s [=map/values=].
+   destroyed|marked as destroyed=], then:
+
+   1. Set |toolDefinitions| to |document|'s [=Document/associated ToolManager|associated
+      <code>ToolManager</code>=]'s [=ToolManager/internal context=]'s [=tool manager/tool map=]'s
+      [=map/values=].
+
+   1. Set |toolsReady| to |document|'s [=Document/tools ready=].
 
    Note: While |document| is being unloaded for a navigation, its tools are still listed; the next
    {{Document}} of |browsingContext| being [=make active|made active=] is what replaces them. When
@@ -660,10 +666,16 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
          definition/exposed origins=], and |observerOrigin| returns true, then [=list/append=]
          |definition| to |definitions|.
 
+   1. Let |ready| be true if |toolsReady| is true and |definitions| is not [=list/empty=];
+      otherwise false.
+
+      Note: This keeps a {{Document}} that exposes no tools to |observerOrigin|, which can be
+      cross-origin, from revealing whether its tools are ready.
+
    1. [=Queue a global task=] on the [=webmcp task source=] given |registration|'s [=tool source
       registration/observer document=]'s [=relevant global object=] to [=apply tool definitions=]
-      given |registration|'s [=tool source registration/tool source=], |document|, and
-      |definitions|.
+      given |registration|'s [=tool source registration/tool source=], |document|, |definitions|,
+      and |ready|.
 
 </div>
 
@@ -709,8 +721,22 @@ To <dfn>update the tools ready state</dfn> given a {{Document}} |document|, run 
 1. Let |context| be |document|'s [=Document/associated ToolManager|associated
    <code>ToolManager</code>=]'s [=ToolManager/internal context=].
 
-1. Set |document|'s [=Document/tools ready=] to true if |context|'s [=tool manager/pending
-   tool readiness count=] is 0; otherwise false.
+1. Let |ready| be true if |context|'s [=tool manager/pending tool readiness count=] is 0; otherwise
+   false.
+
+1. If |document|'s [=Document/tools ready=] is |ready|, then return.
+
+1. Set |document|'s [=Document/tools ready=] to |ready|.
+
+1. Let |browsingContext| be |document|'s [=Document/browsing context=].
+
+1. If |browsingContext| is null, then return.
+
+   Note: This can happen if a promise passed to {{ToolManager/waitForToolsUntil()}} settles, or its
+   timeout elapses, after |document| was destroyed.
+
+1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=update the tool sources
+   of a browsing context=] given |browsingContext|.
 
 </div>
 
@@ -1594,6 +1620,7 @@ interface ToolSource : EventTarget {
 
   readonly attribute WindowProxy source;
   readonly attribute FrozenArray<Tool> tools;
+  readonly attribute boolean ready;
 
   attribute EventHandler onchange;
 };
@@ -1617,6 +1644,11 @@ Each {{ToolSource}} object has the following associated members:
 
   : <dfn>tools</dfn>
   :: a {{FrozenArray}} of {{Tool}} objects.
+
+  : <dfn>ready</dfn>
+  :: a [=boolean=], initially false.
+
+     Note: This is never true while [=ToolSource/tools=] is empty.
 
   : <dfn>observing</dfn>
   :: a [=boolean=].
@@ -1645,6 +1677,14 @@ Each {{ToolSource}} object has the following associated members:
      new array each time the set of tools changes, which also fires a {{ToolSource/change}} event.
      Once the {{ToolSource}} stops tracking its source, it is empty for good.
 
+  : <code><var ignore>toolSource</var>.{{ToolSource/ready}}</code>
+  :: Whether the current document of the source browsing context is done registering tools for now,
+     that is, whether it isn't waiting for a promise given to {{ToolManager/waitForToolsUntil()}}. A
+     {{ToolSource/change}} event is fired when this changes, even if {{ToolSource/tools}} doesn't,
+     in which case {{ToolSource/tools}} stays the same array. It is always false while
+     {{ToolSource/tools}} is empty, so a source that exposes no tools to this document can't be told
+     apart from one that isn't ready yet.
+
   : <code><var ignore>options</var>["{{ToolSourceOptions/fromOrigins}}"]</code>
   :: An array of origins whose tools to list. The tools of a document whose origin appears in this
      list, or that is same-origin with this document, are listed, if that document exposes them to
@@ -1667,6 +1707,24 @@ Each {{ToolSource}} object has the following associated members:
       const result = await tool.execute({ message: "hello" });
     }
   };
+  ```
+</div>
+
+<div class=example id=waiting-for-a-source-to-be-ready>
+  The following waits until an embedded document is done registering its tools before using the
+  list. It has its own timeout, because {{ToolSource/ready}} stays false if the embedded document
+  exposes no tools.
+
+  ```js
+  const toolSource = new ToolSource(iframe.contentWindow);
+  const signal = AbortSignal.timeout(5000);
+  while (!toolSource.ready && !signal.aborted) {
+    await new Promise(resolve => {
+      toolSource.addEventListener("change", resolve, { once: true, signal });
+      signal.addEventListener("abort", resolve, { once: true });
+    });
+  }
+  useTools(toolSource.tools);
   ```
 </div>
 
@@ -1800,8 +1858,17 @@ The <dfn attribute for=ToolSource>tools</dfn> getter steps are to return [=this=
 </div>
 
 <div algorithm>
+The <dfn attribute for=ToolSource>ready</dfn> getter steps are to return [=this=]'s
+[=ToolSource/ready=].
+
+Note: This can be true while tools are still missing, if a {{ToolManager/waitForToolsUntil()}}
+timeout elapsed before its promise settled. Tools registered later still fire
+{{ToolSource/change}}.
+</div>
+
+<div algorithm>
 To <dfn>apply tool definitions</dfn> given a {{ToolSource}} |toolSource|, a {{Document}}
-|sourceDocument|, and a [=list=] of [=tool definitions=] |definitions|:
+|sourceDocument|, a [=list=] of [=tool definitions=] |definitions|, and a [=boolean=] |ready|:
 
 1. [=Assert=]: these steps are running on |toolSource|'s [=relevant agent=]'s [=agent/event
    loop=].
@@ -1816,13 +1883,22 @@ To <dfn>apply tool definitions</dfn> given a {{ToolSource}} |toolSource|, a {{Do
 
 1. Let |newIds| be the [=list=] of the [=tool definition/tool id=]s of |definitions|, in order.
 
-1. If |currentIds| and |newIds| have the same [=list/size=] and the same [=list/item=] at each
-   index, then return.
+1. Let |toolsChanged| be false if |currentIds| and |newIds| have the same [=list/size=] and the same
+   [=list/item=] at each index; otherwise true.
 
-   Note: The tools didn't change, so |toolSource|'s {{ToolSource/tools}} keeps its {{Tool}}
-   objects, and no {{ToolSource/change}} event is fired. Tools are compared by [=tool
-   definition/tool id=], not by name: a tool that was unregistered and re-registered under the same
-   name is a different tool, with a new [=tool definition/tool id=], so it does fire the event.
+   Note: Tools are compared by [=tool definition/tool id=], not by name: a tool that was
+   unregistered and re-registered under the same name is a different tool, with a new [=tool
+   definition/tool id=], so the tools did change.
+
+1. If |toolsChanged| is false and |toolSource|'s [=ToolSource/ready=] is |ready|, then return.
+
+1. Set |toolSource|'s [=ToolSource/ready=] to |ready|.
+
+1. If |toolsChanged| is false, then [=fire an event=] named {{ToolSource/change}} at |toolSource|,
+   and return.
+
+   Note: |toolSource|'s {{ToolSource/tools}} stays the same array, with the same {{Tool}} objects,
+   so script can tell that only {{ToolSource/ready}} changed.
 
 1. Let |realm| be |toolSource|'s [=relevant realm=].
 
@@ -1913,6 +1989,8 @@ To <dfn>stop observing</dfn> given a {{ToolSource}} |toolSource| and a [=boolean
    {{Document}} is unloaded, in either order; only the first one does anything.
 
 1. Set |toolSource|'s [=ToolSource/observing=] to false.
+
+1. Set |toolSource|'s [=ToolSource/ready=] to false.
 
 1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=set/remove=] from
    |toolSource|'s [=ToolSource/source browsing context=]'s [=browsing context/tool source
