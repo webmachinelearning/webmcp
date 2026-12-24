@@ -122,7 +122,7 @@ Every tool call follows the same lifecycle: **Register** (`toolManager.registerT
 | Registration | Omit `naturalLanguageProperties` | Provide `naturalLanguageProperties` (`description`, `inputSchema`, `outputSchema`, optional `title` & `annotations`) |
 | Input & output types | Any [structured-cloneable](https://html.spec.whatwg.org/C#serializable-objects) value (`Blob`, `Map`, `Date`, etc.); `undefined` result stays `undefined` | JSON values only; `undefined` result becomes `null` |
 | Visible to browser agent? | No | Yes |
-| Visible to Web callers (`ToolSource`)? | Yes (same-origin + `exposedTo`) | Yes (same-origin + `exposedTo`) |
+| Visible to Web callers (`ToolSource`)? | Yes (same-origin + `exposedToOrigins`) | Yes (same-origin + `exposedToOrigins`) |
 
 ## Registering Tools (`window.toolManager`)
 
@@ -172,7 +172,7 @@ await window.toolManager.registerTool({
 });
 ```
 
-`registerTool()` returns a `Promise<undefined>` that resolves once the browser records the registration. It rejects with `InvalidStateError` (inactive document, duplicate or invalid `name`, or empty `description`), `TypeError` (invalid/unserializable schema object), `SecurityError` (non-trustworthy origin in `exposedTo` or `compositionUnderAncestors`, or `"*"` mixed with origins), or `signal.reason` if `options.signal` is already aborted.
+`registerTool()` returns a `Promise<undefined>` that resolves once the browser records the registration. It rejects with `InvalidStateError` (inactive document, duplicate or invalid `name`, or empty `description`), `TypeError` (invalid/unserializable schema object), `SecurityError` (non-trustworthy origin in `exposedToOrigins` or `composedUnderAncestorOrigins`, or `"*"` mixed with origins), or `signal.reason` if `options.signal` is already aborted.
 
 ### Generic Web-to-Web Tools (Structured-Cloneable I/O)
 
@@ -191,7 +191,7 @@ await window.toolManager.registerTool({
       renderedAt: new Date(),
     };
   },
-}, { exposedTo: ["https://host.example"] });
+}, { exposedToOrigins: ["https://host.example"] });
 ```
 
 Input must still be an `object` (omitted input defaults to `{}`), while the return value can be any structured-cloneable JavaScript value—including `undefined`, `Blob`, `Map`, `Set`, `Date`, `ArrayBuffer`, or `ImageData`. Transfer lists are not supported yet ([Issue #432](https://github.com/webmachinelearning/webmcp/issues/432)).
@@ -277,10 +277,10 @@ try {
 ### Cross-Origin Access
 
 Cross-origin tool sharing requires **two-sided opt-in**:
-1. The **provider** lists allowed trustworthy origins in `registerTool(tool, { exposedTo: ["https://agent.example"] })`. Same-origin documents are always allowed; tools with `naturalLanguageProperties` are also exposed to the browser's built-in agent (see [built-in agent exposure](#built-in-agent-default-exposure)).
+1. The **provider** lists allowed trustworthy origins in `registerTool(tool, { exposedToOrigins: ["https://agent.example"] })`. Same-origin documents are always allowed; tools with `naturalLanguageProperties` are also exposed to the browser's built-in agent (see [built-in agent exposure](#built-in-agent-default-exposure)).
 2. The **consumer** lists expected trustworthy origins in `new ToolSource(win, { fromOrigins: ["https://app.example"] })`. An empty `fromOrigins` list exposes only same-origin tools.
 
-WebMCP's APIs are available in every secure-context document, including cross-origin iframes; no permissions policy gates them. Which documents can discover and run a tool is controlled only by `exposedTo` and `fromOrigins`.
+WebMCP's APIs are available in every secure-context document, including cross-origin iframes; no permissions policy gates them. Which documents can discover and run a tool is controlled only by `exposedToOrigins` and `fromOrigins`.
 
 Exposing an iframe's tools to the browser's built-in agent is a separate decision, and requires opt-in from both sides. The embedder delegates the [`tool-composition` Permissions Policy](https://webmachinelearning.github.io/webmcp/#permissions-policy) feature, which is enabled for same-origin iframes by default:
 
@@ -288,11 +288,11 @@ Exposing an iframe's tools to the browser's built-in agent is a separate decisio
 <iframe src="https://chat-bot-provider.example/" allow="tool-composition"></iframe>
 ```
 
-And the embedded document lists the cross-origin ancestors it accepts in `compositionUnderAncestors` (`["*"]` accepts any ancestor; the default, `[]`, only allows same-origin ancestors):
+And the embedded document lists the cross-origin ancestors it accepts in `composedUnderAncestorOrigins` (`["*"]` accepts any ancestor; the default, `[]`, only allows same-origin ancestors):
 
 ```js
 await window.toolManager.registerTool({ /* ... */ }, {
-  compositionUnderAncestors: ["https://app.example"]
+  composedUnderAncestorOrigins: ["https://app.example"]
 });
 ```
 
@@ -379,7 +379,7 @@ function leaveDesignEditor() {
       const matches = applyCatalogFilter({ category, maxPriceUsd });
       return { matchCount: matches.length };
     },
-  }, { exposedTo: ["https://assistant.example"] });
+  }, { exposedToOrigins: ["https://assistant.example"] });
 </script>
 ```
 
@@ -497,7 +497,7 @@ As the WebMCP proposal continues to evolve with community and stakeholder feedba
 
 - **Cross-document tool response**: How should WebMCP handle tool responses when a tool (a form submission, for example) causes the page to navigate to another document? See [Issue #135](https://github.com/webmachinelearning/webmcp/issues/135) and the [Continuations Explainer](./continuations-explainer.md).
 
-- **Built-in agent exposure by default**: <p id=built-in-agent-default-exposure>The [`exposedTo`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedto) array only takes origins, but we're considering introducing a new keyword like `native-agent`, letting authors control a tool's exposure to a built-in agent. The running idea is that by default in the top-level document, a missing `exposedTo` array would expose tools to the built-in agent, and in iframes, a missing `exposedTo` array would not expose tools to the built-in agent (see [Issue #406](https://github.com/webmachinelearning/webmcp/issues/406)). For cross-origin iframes, both sides already opt in through the `tool-composition` permissions policy and `compositionUnderAncestors`; Web-to-Web access is governed solely by `exposedTo` and `fromOrigins`.</p>
+- **Built-in agent exposure by default**: <p id=built-in-agent-default-exposure>The [`exposedToOrigins`](https://webmachinelearning.github.io/webmcp/#dom-toolmanagerregistertooloptions-exposedtoorigins) array only takes origins, but we're considering introducing a new keyword like `native-agent`, letting authors control a tool's exposure to a built-in agent. The running idea is that by default in the top-level document, a missing `exposedToOrigins` array would expose tools to the built-in agent, and in iframes, a missing `exposedToOrigins` array would not expose tools to the built-in agent (see [Issue #406](https://github.com/webmachinelearning/webmcp/issues/406)). For cross-origin iframes, both sides already opt in through the `tool-composition` permissions policy and `composedUnderAncestorOrigins`; Web-to-Web access is governed solely by `exposedToOrigins` and `fromOrigins`.</p>
 
 - **Transferable/streamable tool inputs and outputs**: AI models inherently support streaming data. WebMCP should consider enabling streaming tool inputs and outputs (such as chunked generation or large data transfers) without blocking on a massive copy, as well as supporting transferable values in `Tool#execute()`. See [Issue #82](https://github.com/webmachinelearning/webmcp/issues/82), [Issue #432](https://github.com/webmachinelearning/webmcp/issues/432), [MCP discussion](https://github.com/modelcontextprotocol/modelcontextprotocol/discussions/263), and [MCP Apps streaming tool inputs](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx#notifications-host--view).
 
@@ -507,7 +507,7 @@ As the WebMCP proposal continues to evolve with community and stakeholder feedba
 
 - **`Tool` handle serialization**: Allowing `Tool` handles to be passed via `postMessage()` so a document brokering a worker's or subframe's tools can hand consumers direct handles without proxying every call.
 
-- **API shape refinements**: Grouping `Tool`'s natural-language metadata under `tool.naturalLanguageProperties`, dropping default `false` values on `ToolAnnotations` ([Issue #53](https://github.com/webmachinelearning/webmcp/issues/53)), and wildcard origins in `exposedTo`/`fromOrigins` ([Issue #317](https://github.com/webmachinelearning/webmcp/issues/317)).
+- **API shape refinements**: Grouping `Tool`'s natural-language metadata under `tool.naturalLanguageProperties`, dropping default `false` values on `ToolAnnotations` ([Issue #53](https://github.com/webmachinelearning/webmcp/issues/53)), and wildcard origins in `exposedToOrigins`/`fromOrigins` ([Issue #317](https://github.com/webmachinelearning/webmcp/issues/317)).
 
 - **Skills Integration**: Determining if the author should expose a higher-level "skill" to help the agent coordinate multiple related tools to fulfill a user journey. See [Issue #161](https://github.com/webmachinelearning/webmcp/issues/161).
 
