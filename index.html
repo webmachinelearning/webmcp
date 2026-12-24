@@ -8,7 +8,7 @@
   <meta content="Bikeshed version b7db7e507, updated Mon Dec 21 19:47:47 2026 -0800" name="generator">
   <link href="https://webmachinelearning.github.io/webmcp" rel="canonical">
   <link href="https://www.w3.org/2008/site/images/favicon.ico" rel="icon">
-  <meta content="8cdb8b9ec5591fadf7d88f5a4ef9ed7dbc622750" name="revision">
+  <meta content="33c77fa7c2a20c1fec95dfae0eb287041d5b7980" name="revision">
   <meta content="dark light" name="color-scheme">
   <link href="https://www.w3.org/StyleSheets/TR/2021/dark.css" media="(prefers-color-scheme: dark)" rel="stylesheet" type="text/css">
 <style>
@@ -779,7 +779,7 @@ var[data-var-color="6"] { --var-vg: #FFBCF2; }
 </p>
    <h1 class="no-ref p-name" id="title">WebMCP</h1>
    <p id="w3c-state"><a href="https://www.w3.org/standards/types/#CG-DRAFT">Draft Community Group Report</a>,
-    <time class="dt-updated" datetime="2026-12-23">23 December 2026</time></p>
+    <time class="dt-updated" datetime="2026-12-24">24 December 2026</time></p>
    <details open>
     <summary>More details about this document</summary>
     <div data-fill-with="spec-metadata">
@@ -1937,7 +1937,7 @@ are:
      <li data-md>
       <p>Let <var>exposed origins</var> be an empty <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#list" id="ref-for-list⑧">list</a> of <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin⑦">origins</a>.</p>
      <li data-md>
-      <p><a data-link-type="dfn" href="https://infra.spec.whatwg.org/#list-iterate" id="ref-for-list-iterate⑤">For each</a> <var>origin</var> of <var>options</var>’s <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto">exposedTo</a></code>:</p>
+      <p><a data-link-type="dfn" href="https://infra.spec.whatwg.org/#list-iterate" id="ref-for-list-iterate⑤">For each</a> <var>origin</var> of <var>options</var>’s <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins">exposedToOrigins</a></code>:</p>
       <ol>
        <li data-md>
         <p>Let <var>parsedURL</var> be the result of running the <a data-link-type="dfn" href="https://url.spec.whatwg.org/#concept-url-parser" id="ref-for-concept-url-parser">URL parser</a> on <var>origin</var>.</p>
@@ -1950,11 +1950,11 @@ are:
      <li data-md>
       <p>Let <var>composition under ancestors</var> be an empty <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#list" id="ref-for-list⑨">list</a> of <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin⑧">origins</a>.</p>
      <li data-md>
-      <p>If <var>options</var>’s <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-compositionunderancestors" id="ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors">compositionUnderAncestors</a></code> is « "<code>*</code>"
+      <p>If <var>options</var>’s <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-composedunderancestororigins" id="ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins">composedUnderAncestorOrigins</a></code> is « "<code>*</code>"
  », then set <var>composition under ancestors</var> to "<code>any</code>".</p>
      <li data-md>
       <p>Otherwise, <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#list-iterate" id="ref-for-list-iterate⑥">for each</a> <var>origin</var> of <var>options</var>’s
- <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-compositionunderancestors" id="ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors①">compositionUnderAncestors</a></code>:</p>
+ <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-composedunderancestororigins" id="ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins①">composedUnderAncestorOrigins</a></code>:</p>
       <ol>
        <li data-md>
         <p>Let <var>parsedURL</var> be the result of running the <a data-link-type="dfn" href="https://url.spec.whatwg.org/#concept-url-parser" id="ref-for-concept-url-parser①">URL parser</a> on <var>origin</var>.</p>
@@ -2255,17 +2255,17 @@ example, a cautious <a data-link-type="dfn" href="#agent" id="ref-for-agent①�
 registration, in contrast with the <code class="idl"><a data-link-type="idl" href="#dictdef-toolmanagertool" id="ref-for-dictdef-toolmanagertool④">ToolManagerTool</a></code> dictionary which carries the tool definition
 itself.</p>
 <pre class="def highlight idl" data-language="webidl">dictionary <dfn class="dfn-paneled idl-code" data-dfn-type="dictionary" data-export id="dictdef-toolmanagerregistertooloptions"><code>ToolManagerRegisterToolOptions</code></dfn> {
-  <a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#idl-sequence" id="ref-for-idl-sequence">sequence</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-USVString" id="ref-for-idl-USVString①">USVString</a>> <dfn class="dfn-paneled idl-code" data-dfn-for="ToolManagerRegisterToolOptions" data-dfn-type="dict-member" data-export id="dom-toolmanagerregistertooloptions-exposedto"><code>exposedTo</code></dfn> = [];
-  <a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#idl-sequence" id="ref-for-idl-sequence①">sequence</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-USVString" id="ref-for-idl-USVString②">USVString</a>> <dfn class="dfn-paneled idl-code" data-dfn-for="ToolManagerRegisterToolOptions" data-dfn-type="dict-member" data-export id="dom-toolmanagerregistertooloptions-compositionunderancestors"><code>compositionUnderAncestors</code></dfn> = [];
+  <a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#idl-sequence" id="ref-for-idl-sequence">sequence</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-USVString" id="ref-for-idl-USVString①">USVString</a>> <dfn class="dfn-paneled idl-code" data-dfn-for="ToolManagerRegisterToolOptions" data-dfn-type="dict-member" data-export id="dom-toolmanagerregistertooloptions-exposedtoorigins"><code>exposedToOrigins</code></dfn> = [];
+  <a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#idl-sequence" id="ref-for-idl-sequence①">sequence</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-USVString" id="ref-for-idl-USVString②">USVString</a>> <dfn class="dfn-paneled idl-code" data-dfn-for="ToolManagerRegisterToolOptions" data-dfn-type="dict-member" data-export id="dom-toolmanagerregistertooloptions-composedunderancestororigins"><code>composedUnderAncestorOrigins</code></dfn> = [];
   <a data-link-type="idl-name" href="https://dom.spec.whatwg.org/#abortsignal" id="ref-for-abortsignal③">AbortSignal</a> <dfn class="dfn-paneled idl-code" data-dfn-for="ToolManagerRegisterToolOptions" data-dfn-type="dict-member" data-export id="dom-toolmanagerregistertooloptions-signal"><code>signal</code></dfn>;
 };
 </pre>
    <dl class="domintro">
-    <dt data-md><code><var>options</var>["<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto①">exposedTo</a></code>"]</code>
+    <dt data-md><code><var>options</var>["<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins①">exposedToOrigins</a></code>"]</code>
     <dd data-md>
      <p>An array of origins that control which documents this tool is exposed to. An empty list only
  exposes the tool to same-origin documents.</p>
-    <dt data-md><code><var>options</var>["<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-compositionunderancestors" id="ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors②">compositionUnderAncestors</a></code>"]</code>
+    <dt data-md><code><var>options</var>["<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-composedunderancestororigins" id="ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins②">composedUnderAncestorOrigins</a></code>"]</code>
     <dd data-md>
      <p>An array of origins that this document’s ancestors can have for the tool to be exposed to the
  <a data-link-type="dfn" href="#browser-agent" id="ref-for-browser-agent⑥">browser agent</a> together with the ancestors' tools and content; see
@@ -3172,7 +3172,7 @@ that must be supported, as <a data-link-type="dfn" href="https://html.spec.whatw
 registered by a <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑤⑦">Document</a></code> together with the tools and content of other <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin①②">origins</a> in the
 frame tree; see <a href="#browser-agent-exposure">§ 5.2 Exposure to the browser agent</a>. It does not gate any of the APIs in this
 specification: whether tools are exposed to other <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑤⑧">Document</a></code>s is
-controlled by <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto②">exposedTo</a></code> and
+controlled by <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins②">exposedToOrigins</a></code> and
 <code class="idl"><a data-link-type="idl" href="#dom-toolsourceoptions-fromorigins" id="ref-for-dom-toolsourceoptions-fromorigins③">fromOrigins</a></code>.</p>
    <h2 class="heading settled" data-level="5" id="interaction-with-agents"><span class="secno">5. </span><span class="content">Interaction with agents</span><a class="self-link" href="#interaction-with-agents"></a></h2>
    <h3 class="heading settled" data-level="5.1" id="event-loop"><span class="secno">5.1. </span><span class="content">Event loop integration</span><a class="self-link" href="#event-loop"></a></h3>
@@ -3674,28 +3674,28 @@ executable by <code class="idl"><a data-link-type="idl" href="https://dom.spec.w
 changes to, or execute a tool unless two independent access-control gates are satisfied:</p>
    <ol>
     <li>
-    <strong>Tool Provider Opt-In (<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto③">exposedTo</a></code>)</strong>: A
+    <strong>Tool Provider Opt-In (<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins③">exposedToOrigins</a></code>)</strong>: A
     <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦⓪">Document</a></code> registering a tool must explicitly opt in to cross-origin exposure by specifying
-    the permitted caller <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin①⑨">origins</a> in <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto④">exposedTo</a></code>. Each listed
+    the permitted caller <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin①⑨">origins</a> in <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins④">exposedToOrigins</a></code>. Each listed
     <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin②⓪">origin</a> must be a valid, <a data-link-type="abstract-op" href="https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy" id="ref-for-is-origin-trustworthy③">potentially trustworthy</a>
     <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin②①">origin</a>. During both discovery (<code class="idl"><a data-link-type="idl" href="#toolsource" id="ref-for-toolsource④⓪">ToolSource</a></code>) and invocation
     (<code class="idl"><a data-link-type="idl" href="#dom-tool-execute" id="ref-for-dom-tool-execute①⑨">execute()</a></code>), the <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#user-agent" id="ref-for-user-agent①③">user agent</a> evaluates the <a data-link-type="dfn" href="#tool-is-exposed-to-an-origin" id="ref-for-tool-is-exposed-to-an-origin②">tool is exposed to an origin</a> algorithm, ensuring that only callers whose <a data-link-type="dfn" href="https://dom.spec.whatwg.org/#concept-document-origin" id="ref-for-concept-document-origin⑨">origin</a> is <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#same-origin" id="ref-for-same-origin①①">same origin</a> with
-    the tool owner or explicitly listed in <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto⑤">exposedTo</a></code> can access
+    the tool owner or explicitly listed in <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑤">exposedToOrigins</a></code> can access
     the tool.
   
     <li>
     <strong>Tool Consumer Opt-In (<code class="idl"><a data-link-type="idl" href="#dom-toolsourceoptions-fromorigins" id="ref-for-dom-toolsourceoptions-fromorigins④">fromOrigins</a></code>)</strong>: Even when an
     embedded cross-origin <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦①">Document</a></code> has exposed a tool to its parent <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin②②">origin</a> via
-    <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto⑥">exposedTo</a></code>, a <code class="idl"><a data-link-type="idl" href="#toolsource" id="ref-for-toolsource④①">ToolSource</a></code> only lists tools from <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#same-origin" id="ref-for-same-origin①②">same origin</a> <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦②">Document</a></code>s by default. To discover tools from a cross-origin <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦③">Document</a></code>, the
+    <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑥">exposedToOrigins</a></code>, a <code class="idl"><a data-link-type="idl" href="#toolsource" id="ref-for-toolsource④①">ToolSource</a></code> only lists tools from <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#same-origin" id="ref-for-same-origin①②">same origin</a> <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦②">Document</a></code>s by default. To discover tools from a cross-origin <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦③">Document</a></code>, the
     calling <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦④">Document</a></code> must also explicitly list the target <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin②③">origin</a> in
     <code class="idl"><a data-link-type="idl" href="#dom-toolsourceoptions-fromorigins" id="ref-for-dom-toolsourceoptions-fromorigins⑤">fromOrigins</a></code>.
   
    </ol>
    <p><strong>Why Two-Sided Opt-In Matters</strong>: Requiring mutual consent from both the tool provider
-(<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto⑦">exposedTo</a></code>) and the tool consumer
+(<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑦">exposedToOrigins</a></code>) and the tool consumer
 (<code class="idl"><a data-link-type="idl" href="#dom-toolsourceoptions-fromorigins" id="ref-for-dom-toolsourceoptions-fromorigins⑥">fromOrigins</a></code>) prevents both unauthorized cross-origin actuation and
 unsolicited tool-list pollution. Without provider opt-in
-(<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto⑧">exposedTo</a></code>), a malicious parent page could invoke internal tools
+(<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑧">exposedToOrigins</a></code>), a malicious parent page could invoke internal tools
 inside an embedded third-party widget that were intended only for <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#same-origin" id="ref-for-same-origin①③">same origin</a> use. Conversely,
 without consumer opt-in (<code class="idl"><a data-link-type="idl" href="#dom-toolsourceoptions-fromorigins" id="ref-for-dom-toolsourceoptions-fromorigins⑦">fromOrigins</a></code>), a compromised or untrusted
 third-party <code><a data-link-type="element" href="https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element" id="ref-for-the-iframe-element⑥">iframe</a></code> could unilaterally expose tools with deceptive names or prompt-injected
@@ -3707,7 +3707,7 @@ const toolSource = new ToolSource(iframe.contentWindow, {
 });
 
 // 2. Child iframe (https://widget.example.org) explicitly exposes the tool
-//    to the parent origin via `exposedTo`:
+//    to the parent origin via `exposedToOrigins`:
 await window.toolManager.registerTool(
   {
     name: "generate-chart",
@@ -3719,7 +3719,7 @@ await window.toolManager.registerTool(
     execute: async ({ data }) => { /* ... */ }
   },
   {
-    exposedTo: ["https://app.example.com"]
+    exposedToOrigins: ["https://app.example.com"]
   }
 );
 </pre>
@@ -3727,7 +3727,7 @@ await window.toolManager.registerTool(
    <p>The <a data-link-type="dfn" href="#browser-agent" id="ref-for-browser-agent②⑦">browser agent</a> acts on a page as a whole, so the tools of an embedded cross-origin
 <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦⑤">Document</a></code> are composed with the tools and content of its ancestors. This is a separate trust
 decision from exposing tools to other <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦⑥">Document</a></code>s with
-<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto⑨">exposedTo</a></code>, so it also requires opt-in from both sides (see
+<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑨">exposedToOrigins</a></code>, so it also requires opt-in from both sides (see
 <a href="#browser-agent-exposure">§ 5.2 Exposure to the browser agent</a>):</p>
    <ol>
     <li>
@@ -3739,13 +3739,13 @@ decision from exposing tools to other <code class="idl"><a data-link-type="idl" 
   
     <li>
     <strong>Embedded Document Opt-In
-    (<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-compositionunderancestors" id="ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors③">compositionUnderAncestors</a></code>)</strong>: Embedding is allowed by
+    (<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-composedunderancestororigins" id="ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins③">composedUnderAncestorOrigins</a></code>)</strong>: Embedding is allowed by
     default, unless a <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦⑦">Document</a></code> opts out (for example with the CSP
     <code>frame-ancestors</code> directive). Without its own opt-in, a <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦⑧">Document</a></code> embedded by an
     attacker’s page could have its tools used by the <a data-link-type="dfn" href="#browser-agent" id="ref-for-browser-agent②⑨">browser agent</a> alongside attacker-controlled
     content. So a tool is only exposed to the <a data-link-type="dfn" href="#browser-agent" id="ref-for-browser-agent③⓪">browser agent</a> if every ancestor is <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#same-origin" id="ref-for-same-origin①④">same origin</a>
     with the tool’s <code class="idl"><a data-link-type="idl" href="https://dom.spec.whatwg.org/#document" id="ref-for-document⑦⑨">Document</a></code> or is listed in the tool’s
-    <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-compositionunderancestors" id="ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors④">compositionUnderAncestors</a></code>.
+    <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-composedunderancestororigins" id="ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins④">composedUnderAncestorOrigins</a></code>.
   
    </ol>
 <pre class="highlight language-js" data-language="javascript">// 1. Parent document (https://app.example.com) delegates the "tool-composition" feature:
@@ -3760,7 +3760,7 @@ await window.toolManager.registerTool(
     execute: async ({ data }) => { /* ... */ }
   },
   {
-    compositionUnderAncestors: ["https://app.example.com"]
+    composedUnderAncestorOrigins: ["https://app.example.com"]
   }
 );
 </pre>
@@ -3770,7 +3770,7 @@ remain:</p>
    <ul>
     <li>
     <strong>Direct Cross-Origin Exposure</strong>: Even when two <a data-link-type="dfn" href="https://html.spec.whatwg.org/multipage/browsers.html#concept-origin" id="ref-for-concept-origin②④">origins</a> mutually opt in via
-    <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto①⓪">exposedTo</a></code> and <code class="idl"><a data-link-type="idl" href="#dom-toolsourceoptions-fromorigins" id="ref-for-dom-toolsourceoptions-fromorigins⑧">fromOrigins</a></code>,
+    <code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins①⓪">exposedToOrigins</a></code> and <code class="idl"><a data-link-type="idl" href="#dom-toolsourceoptions-fromorigins" id="ref-for-dom-toolsourceoptions-fromorigins⑧">fromOrigins</a></code>,
     they remain separate trust domains: tool providers must still treat caller-supplied arguments as
     untrusted input, and callers must treat cross-origin tool descriptions and return values as
     untrusted data (see <a href="#prompt-injection">§ 6.3.1 Prompt Injection Attacks</a>). Additionally, because a <code class="idl"><a data-link-type="idl" href="#toolsource" id="ref-for-toolsource④③">ToolSource</a></code> follows its
@@ -3810,7 +3810,7 @@ listed are not <a data-link-type="dfn" href="https://html.spec.whatwg.org/multip
 delegates it (for example, in markup injected into the page), so their tools are not exposed to
 the <a data-link-type="dfn" href="#browser-agent" id="ref-for-browser-agent③④">browser agent</a>; see <a href="#browser-agent-exposure">§ 5.2 Exposure to the browser agent</a>. This does not stop documents from
 registering tools, or from exposing them to other documents with
-<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedto" id="ref-for-dom-toolmanagerregistertooloptions-exposedto①①">exposedTo</a></code>.</p>
+<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-exposedtoorigins" id="ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins①①">exposedToOrigins</a></code>.</p>
    <h4 class="heading settled" data-level="6.4.2" id="mitigation-embedded-document-opt-in"><span class="secno">6.4.2. </span><span class="content">Limiting Exposure to the Browser Agent with Embedded Document Opt-In</span><a class="self-link" href="#mitigation-embedded-document-opt-in"></a></h4>
    <p><strong>What:</strong> Limit the origins under which the <a data-link-type="dfn" href="#browser-agent" id="ref-for-browser-agent③⑤">browser agent</a> can use a document’s tools to those
 the document trusts.</p>
@@ -3821,10 +3821,10 @@ embedded document’s tools alongside attacker-controlled tools and content. The
 could then steer the <a data-link-type="dfn" href="#browser-agent" id="ref-for-browser-agent③⑦">browser agent</a> into invoking the embedded document’s tools against the
 user’s interests; see <a href="#prompt-injection">§ 6.3.1 Prompt Injection Attacks</a>.</p>
    <p><strong>How:</strong> Tool authors should register tools with
-<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-compositionunderancestors" id="ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors⑤">compositionUnderAncestors</a></code> listing only the origins of the
+<code class="idl"><a data-link-type="idl" href="#dom-toolmanagerregistertooloptions-composedunderancestororigins" id="ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins⑤">composedUnderAncestorOrigins</a></code> listing only the origins of the
 pages expected to embed the document, for example:</p>
 <pre class="highlight language-js" data-language="javascript">await window.toolManager.registerTool(tool, {
-  compositionUnderAncestors: ["https://app.example.com"]
+  composedUnderAncestorOrigins: ["https://app.example.com"]
 });
 </pre>
    <p>The <a data-link-type="dfn" href="https://infra.spec.whatwg.org/#user-agent" id="ref-for-user-agent①④">user agent</a> checks every ancestor of the document, not just its parent, so a trusted page
@@ -4027,8 +4027,8 @@ for the initial explainer, proposals, discussions, and other contributions that 
     </ul>
    <li><a href="#eventdef-toolsource-change">change</a><span>, in § 4.6</span>
    <li><a href="#pending-tool-execution-completion-steps">completion steps</a><span>, in § 3.2</span>
+   <li><a href="#dom-toolmanagerregistertooloptions-composedunderancestororigins">composedUnderAncestorOrigins</a><span>, in § 4.3.3</span>
    <li><a href="#tool-definition-composition-under-ancestors">composition under ancestors</a><span>, in § 3</span>
-   <li><a href="#dom-toolmanagerregistertooloptions-compositionunderancestors">compositionUnderAncestors</a><span>, in § 4.3.3</span>
    <li><a href="#dom-tooleffect-consequential">"consequential"</a><span>, in § 4.3.1</span>
    <li><a href="#dom-toolsource-toolsource">constructor(source)</a><span>, in § 4.4</span>
    <li><a href="#dom-toolsource-toolsource">constructor(source, options)</a><span>, in § 4.4</span>
@@ -4051,7 +4051,7 @@ for the initial explainer, proposals, discussions, and other contributions that 
    <li><a href="#dom-tool-execute">execute(inputObject, options)</a><span>, in § 4.5</span>
    <li><a href="#tool-definition-execute-steps">execute steps</a><span>, in § 3</span>
    <li><a href="#tool-definition-exposed-origins">exposed origins</a><span>, in § 3</span>
-   <li><a href="#dom-toolmanagerregistertooloptions-exposedto">exposedTo</a><span>, in § 4.3.3</span>
+   <li><a href="#dom-toolmanagerregistertooloptions-exposedtoorigins">exposedToOrigins</a><span>, in § 4.3.3</span>
    <li>
     from origins
     <ul>
@@ -4545,8 +4545,8 @@ dictionary <a href="#dictdef-toolexecutecallbackoptions"><code>ToolExecuteCallba
 callback <a href="#callbackdef-toolexecutecallback"><code>ToolExecuteCallback</code></a> = <a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-promise">Promise</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-any">any</a>> (<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-object">object</a> <a href="#dom-toolexecutecallback-inputobject"><code>inputObject</code></a>, <a data-link-type="idl-name" href="#dictdef-toolexecutecallbackoptions">ToolExecuteCallbackOptions</a> <a href="#dom-toolexecutecallback-options"><code>options</code></a>);
 
 dictionary <a href="#dictdef-toolmanagerregistertooloptions"><code>ToolManagerRegisterToolOptions</code></a> {
-  <a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#idl-sequence">sequence</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-USVString">USVString</a>> <a href="#dom-toolmanagerregistertooloptions-exposedto"><code>exposedTo</code></a> = [];
-  <a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#idl-sequence">sequence</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-USVString">USVString</a>> <a href="#dom-toolmanagerregistertooloptions-compositionunderancestors"><code>compositionUnderAncestors</code></a> = [];
+  <a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#idl-sequence">sequence</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-USVString">USVString</a>> <a href="#dom-toolmanagerregistertooloptions-exposedtoorigins"><code>exposedToOrigins</code></a> = [];
+  <a data-link-type="dfn" href="https://webidl.spec.whatwg.org/#idl-sequence">sequence</a>&lt;<a class="idl-code" data-link-type="interface" href="https://webidl.spec.whatwg.org/#idl-USVString">USVString</a>> <a href="#dom-toolmanagerregistertooloptions-composedunderancestororigins"><code>composedUnderAncestorOrigins</code></a> = [];
   <a data-link-type="idl-name" href="https://dom.spec.whatwg.org/#abortsignal">AbortSignal</a> <a href="#dom-toolmanagerregistertooloptions-signal"><code>signal</code></a>;
 };
 
@@ -5019,8 +5019,8 @@ let dfnPanelData = {
 "dom-toolmanager-registertool-tool-options-tool": {"dfnID":"dom-toolmanager-registertool-tool-options-tool","dfnText":"tool","external":false,"refSections":[],"url":"#dom-toolmanager-registertool-tool-options-tool"},
 "dom-toolmanager-waitfortoolsuntil": {"dfnID":"dom-toolmanager-waitfortoolsuntil","dfnText":"waitForToolsUntil(promise)","external":false,"refSections":[{"refs":[{"id":"ref-for-dom-toolmanager-waitfortoolsuntil"}],"title":"4.1. Extensions to Document"},{"refs":[{"id":"ref-for-dom-toolmanager-waitfortoolsuntil①"},{"id":"ref-for-dom-toolmanager-waitfortoolsuntil②"}],"title":"4.3. ToolManager Interface"}],"url":"#dom-toolmanager-waitfortoolsuntil"},
 "dom-toolmanager-waitfortoolsuntil-promise-promise": {"dfnID":"dom-toolmanager-waitfortoolsuntil-promise-promise","dfnText":"promise","external":false,"refSections":[],"url":"#dom-toolmanager-waitfortoolsuntil-promise-promise"},
-"dom-toolmanagerregistertooloptions-compositionunderancestors": {"dfnID":"dom-toolmanagerregistertooloptions-compositionunderancestors","dfnText":"compositionUnderAncestors","external":false,"refSections":[{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors"},{"id":"ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors①"}],"title":"4.3. ToolManager Interface"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors②"}],"title":"4.3.3. ToolManagerRegisterToolOptions Dictionary"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors③"},{"id":"ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors④"}],"title":"6.3.4.2. Composing Cross-Origin Tools for the Browser Agent"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-compositionunderancestors⑤"}],"title":"6.4.2. Limiting Exposure to the Browser Agent with Embedded Document Opt-In"}],"url":"#dom-toolmanagerregistertooloptions-compositionunderancestors"},
-"dom-toolmanagerregistertooloptions-exposedto": {"dfnID":"dom-toolmanagerregistertooloptions-exposedto","dfnText":"exposedTo","external":false,"refSections":[{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto"}],"title":"4.3. ToolManager Interface"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto①"}],"title":"4.3.3. ToolManagerRegisterToolOptions Dictionary"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto②"}],"title":"4.7. Permissions policy integration"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto③"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto④"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto⑤"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto⑥"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto⑦"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto⑧"}],"title":"6.3.4.1. Enforcing Same-Origin Isolation via Two-Sided Opt-In"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto⑨"}],"title":"6.3.4.2. Composing Cross-Origin Tools for the Browser Agent"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto①⓪"}],"title":"6.3.4.3. Residual Risks"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedto①①"}],"title":"6.4.1. Limiting Exposure to the Browser Agent with Permissions Policy"}],"url":"#dom-toolmanagerregistertooloptions-exposedto"},
+"dom-toolmanagerregistertooloptions-composedunderancestororigins": {"dfnID":"dom-toolmanagerregistertooloptions-composedunderancestororigins","dfnText":"composedUnderAncestorOrigins","external":false,"refSections":[{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins"},{"id":"ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins①"}],"title":"4.3. ToolManager Interface"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins②"}],"title":"4.3.3. ToolManagerRegisterToolOptions Dictionary"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins③"},{"id":"ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins④"}],"title":"6.3.4.2. Composing Cross-Origin Tools for the Browser Agent"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-composedunderancestororigins⑤"}],"title":"6.4.2. Limiting Exposure to the Browser Agent with Embedded Document Opt-In"}],"url":"#dom-toolmanagerregistertooloptions-composedunderancestororigins"},
+"dom-toolmanagerregistertooloptions-exposedtoorigins": {"dfnID":"dom-toolmanagerregistertooloptions-exposedtoorigins","dfnText":"exposedToOrigins","external":false,"refSections":[{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins"}],"title":"4.3. ToolManager Interface"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins①"}],"title":"4.3.3. ToolManagerRegisterToolOptions Dictionary"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins②"}],"title":"4.7. Permissions policy integration"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins③"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins④"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑤"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑥"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑦"},{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑧"}],"title":"6.3.4.1. Enforcing Same-Origin Isolation via Two-Sided Opt-In"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins⑨"}],"title":"6.3.4.2. Composing Cross-Origin Tools for the Browser Agent"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins①⓪"}],"title":"6.3.4.3. Residual Risks"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-exposedtoorigins①①"}],"title":"6.4.1. Limiting Exposure to the Browser Agent with Permissions Policy"}],"url":"#dom-toolmanagerregistertooloptions-exposedtoorigins"},
 "dom-toolmanagerregistertooloptions-signal": {"dfnID":"dom-toolmanagerregistertooloptions-signal","dfnText":"signal","external":false,"refSections":[{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-signal"},{"id":"ref-for-dom-toolmanagerregistertooloptions-signal①"},{"id":"ref-for-dom-toolmanagerregistertooloptions-signal②"}],"title":"3.2. Pending tool executions"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-signal③"},{"id":"ref-for-dom-toolmanagerregistertooloptions-signal④"},{"id":"ref-for-dom-toolmanagerregistertooloptions-signal⑤"},{"id":"ref-for-dom-toolmanagerregistertooloptions-signal⑥"}],"title":"4.3. ToolManager Interface"},{"refs":[{"id":"ref-for-dom-toolmanagerregistertooloptions-signal⑦"}],"title":"4.3.3. ToolManagerRegisterToolOptions Dictionary"}],"url":"#dom-toolmanagerregistertooloptions-signal"},
 "dom-toolmanagertool-execute": {"dfnID":"dom-toolmanagertool-execute","dfnText":"execute","external":false,"refSections":[{"refs":[{"id":"ref-for-dom-toolmanagertool-execute"},{"id":"ref-for-dom-toolmanagertool-execute①"}],"title":"3. Supporting concepts"},{"refs":[{"id":"ref-for-dom-toolmanagertool-execute②"},{"id":"ref-for-dom-toolmanagertool-execute③"},{"id":"ref-for-dom-toolmanagertool-execute④"},{"id":"ref-for-dom-toolmanagertool-execute⑤"},{"id":"ref-for-dom-toolmanagertool-execute⑥"},{"id":"ref-for-dom-toolmanagertool-execute⑦"}],"title":"3.2. Pending tool executions"},{"refs":[{"id":"ref-for-dom-toolmanagertool-execute⑧"}],"title":"4.3.1. ToolManagerTool Dictionary"},{"refs":[{"id":"ref-for-dom-toolmanagertool-execute⑨"},{"id":"ref-for-dom-toolmanagertool-execute①⓪"}],"title":"4.5. Tool Interface"},{"refs":[{"id":"ref-for-dom-toolmanagertool-execute①①"}],"title":"4.5.2. ToolExecutionError Interface"},{"refs":[{"id":"ref-for-dom-toolmanagertool-execute①②"}],"title":"6.3.4. Interaction with the Same-Origin Policy"}],"url":"#dom-toolmanagertool-execute"},
 "dom-toolmanagertool-name": {"dfnID":"dom-toolmanagertool-name","dfnText":"name","external":false,"refSections":[{"refs":[{"id":"ref-for-dom-toolmanagertool-name"},{"id":"ref-for-dom-toolmanagertool-name①"}],"title":"4.3. ToolManager Interface"},{"refs":[{"id":"ref-for-dom-toolmanagertool-name②"}],"title":"4.3.1. ToolManagerTool Dictionary"},{"refs":[{"id":"ref-for-dom-toolmanagertool-name③"}],"title":"4.5. Tool Interface"},{"refs":[{"id":"ref-for-dom-toolmanagertool-name④"}],"title":"6.3.1.1. Metadata / Description Attacks (Tool Poisoning)"},{"refs":[{"id":"ref-for-dom-toolmanagertool-name⑤"},{"id":"ref-for-dom-toolmanagertool-name⑥"},{"id":"ref-for-dom-toolmanagertool-name⑦"},{"id":"ref-for-dom-toolmanagertool-name⑧"},{"id":"ref-for-dom-toolmanagertool-name⑨"}],"title":"6.4.3. Restricting maximum input lengths"}],"url":"#dom-toolmanagertool-name"},
@@ -6053,8 +6053,8 @@ let refsData = {
 "#dom-toolexecutionerror-cause": {"displayText":"cause","export":true,"for_":["ToolExecutionError"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"cause","type":"attribute","url":"#dom-toolexecutionerror-cause"},
 "#dom-toolmanager-registertool": {"displayText":"registerTool(tool)","export":true,"for_":["ToolManager"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"registerTool(tool)","type":"method","url":"#dom-toolmanager-registertool"},
 "#dom-toolmanager-waitfortoolsuntil": {"displayText":"waitForToolsUntil(promise)","export":true,"for_":["ToolManager"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"waitForToolsUntil(promise)","type":"method","url":"#dom-toolmanager-waitfortoolsuntil"},
-"#dom-toolmanagerregistertooloptions-compositionunderancestors": {"displayText":"compositionUnderAncestors","export":true,"for_":["ToolManagerRegisterToolOptions"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"compositionUnderAncestors","type":"dict-member","url":"#dom-toolmanagerregistertooloptions-compositionunderancestors"},
-"#dom-toolmanagerregistertooloptions-exposedto": {"displayText":"exposedTo","export":true,"for_":["ToolManagerRegisterToolOptions"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"exposedTo","type":"dict-member","url":"#dom-toolmanagerregistertooloptions-exposedto"},
+"#dom-toolmanagerregistertooloptions-composedunderancestororigins": {"displayText":"composedUnderAncestorOrigins","export":true,"for_":["ToolManagerRegisterToolOptions"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"composedUnderAncestorOrigins","type":"dict-member","url":"#dom-toolmanagerregistertooloptions-composedunderancestororigins"},
+"#dom-toolmanagerregistertooloptions-exposedtoorigins": {"displayText":"exposedToOrigins","export":true,"for_":["ToolManagerRegisterToolOptions"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"exposedToOrigins","type":"dict-member","url":"#dom-toolmanagerregistertooloptions-exposedtoorigins"},
 "#dom-toolmanagerregistertooloptions-signal": {"displayText":"signal","export":true,"for_":["ToolManagerRegisterToolOptions"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"signal","type":"dict-member","url":"#dom-toolmanagerregistertooloptions-signal"},
 "#dom-toolmanagertool-execute": {"displayText":"execute","export":true,"for_":["ToolManagerTool"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"execute","type":"dict-member","url":"#dom-toolmanagertool-execute"},
 "#dom-toolmanagertool-name": {"displayText":"name","export":true,"for_":["ToolManagerTool"],"level":"","normative":true,"shortname":"webmcp","spec":"webmcp","status":"local","text":"name","type":"dict-member","url":"#dom-toolmanagertool-name"},
