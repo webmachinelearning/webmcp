@@ -207,6 +207,13 @@ A <dfn>tool manager</dfn> is a [=struct=] with the following [=struct/items=]:
   : <dfn>pending tool readiness count</dfn>
   :: a non-negative integer, initially 0.
 
+  : <dfn>pending tool source update id</dfn>
+  :: a [=unique internal value=]-or-null, initially null.
+
+     Note: This identifies the latest microtask queued by [=schedule a tool source update=] for this
+     [=tool manager=]. Earlier microtasks return without enqueuing an update, so tool registrations
+     and unregistrations made together are batched into a single update.
+
 </dl>
 
 A <dfn>tool definition</dfn> is a [=struct=] with the following [=struct/items=]:
@@ -512,7 +519,7 @@ To <dfn>cancel a pending tool execution</dfn> given a [=traversable navigable=] 
 
 <hr>
 
-<div algorithm=unloading-document-cleanup-steps>
+<div algorithm=unloading-document-cleanup-steps id=unloading-document-cleanup-steps>
 This specification's [=unloading document cleanup steps=], given a {{Document}} |document|, are as
 follows:
 
@@ -664,6 +671,44 @@ To <dfn>update the tool sources of a browsing context</dfn> given a [=browsing c
       registration/observer document=]'s [=relevant global object=] to [=apply tool definitions=]
       given |registration|'s [=tool source registration/tool source=], |document|, and
       |definitions|.
+
+</div>
+
+<div algorithm>
+To <dfn>schedule a tool source update</dfn> given a {{Document}} |document|, run these steps:
+
+1. [=Assert=]: these steps are running on |document|'s [=relevant agent=]'s [=agent/event loop=].
+
+1. [=Assert=]: |document| is [=Document/fully active=].
+
+1. Let |context| be |document|'s [=Document/associated ToolManager|associated
+   <code>ToolManager</code>=]'s [=ToolManager/internal context=].
+
+1. Let |updateId| be a new [=unique internal value=].
+
+1. Set |context|'s [=tool manager/pending tool source update id=] to |updateId|.
+
+1. [=Queue a microtask=] to run the following steps, given |document|:
+
+   1. If |context|'s [=tool manager/pending tool source update id=] is not |updateId|, then return.
+
+   1. Set |context|'s [=tool manager/pending tool source update id=] to null.
+
+   1. If |document| is not [=Document/fully active=], then return.
+
+      Note: |document| can stop being [=Document/fully active=] before the microtask runs, for
+      example if its <{iframe}> is removed later in the same task. In that case, <a
+      href=#unloading-document-cleanup-steps>this specification's unloading document cleanup
+      steps</a> already notify observing {{ToolSource}}s that |document|'s tools are gone.
+
+   1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=update the tool sources
+      of a browsing context=] given |document|'s [=Document/browsing context=].
+
+Note: Each call supersedes any previously queued microtask, similar to HTML's <a
+href="https://html.spec.whatwg.org/C#update-the-image-data">update the image data</a>. As a result,
+multiple registrations and unregistrations made in the same task—including in microtasks queued
+before the latest change—coalesce into a single call to [=update the tool sources of a browsing
+context=].
 
 </div>
 
@@ -967,8 +1012,7 @@ a [=unique internal value=] |tool id|, run these steps:
    <{iframe}> was removed. The {{ToolSource}}s that tracked |targetDocument|'s [=Document/browsing
    context=] were already told that its tools went away.
 
-1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=update the tool sources
-   of a browsing context=] given |targetDocument|'s [=Document/browsing context=].
+1. [=Schedule a tool source update=] given |targetDocument|.
 
 </div>
 
@@ -1293,14 +1337,14 @@ are:
 
 1. Set |tool map|[|tool id|] to |tool definition|.
 
-1. Let |browsingContext| be |tool owner|'s [=Document/browsing context=].
+1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=queue a global task=] on
+   the [=webmcp task source=] given |global| to [=resolve=] |promise| with undefined.
 
-1. [=parallel queue/enqueue steps|Enqueue the following steps=] on the [=WebMCP parallel queue=]:
+1. [=Schedule a tool source update=] given |tool owner|.
 
-   1. [=Update the tool sources of a browsing context=] given |browsingContext|.
-
-   1. [=Queue a global task=] on the [=webmcp task source=] given |global| to [=resolve=] |promise|
-      with undefined.
+   Note: |promise| resolves independently of the microtask queued by [=schedule a tool source
+   update=], so it can resolve before a {{ToolSource}}'s {{ToolSource/change}} event fires, even for
+   a {{ToolSource}} in |tool owner|.
 
 1. Return |promise|.
 
