@@ -26,6 +26,13 @@ For [local development](https://developer.chrome.com/docs/ai/webmcp#local_webmcp
 * [Intent to Experiment](https://groups.google.com/a/chromium.org/g/blink-dev/c/gmYffo5WOE8/m/OJxuQRP3AAAJ)
 * [Chrome Status entry](https://chromestatus.com/feature/5117755740913664)
 
+# Diting
+
+WebMCP is natively supported in [Diting](https://github.com/yinnho/diting) (an independent Rust + V8 headless browser engine, non-Chromium) across both the imperative (`window.toolManager`, `ToolSource`, `Tool.prototype.execute()`, `document.modelContext`) and declarative (`<form toolname>`, `SubmitEvent.agentInvoked` / `respondWith()`) APIs, exposed to agents over CDP.
+
+* [Repository](https://github.com/yinnho/diting)
+* [Conformance & WPT scorecard](https://github.com/yinnho/diting/blob/main/CONFORMANCE.md)
+
 # Edge
 
 An [Origin Trial](https://developer.microsoft.com/en-us/microsoft-edge/origin-trials/trials/0b76fe60-b266-458e-a285-04e375c0c31a) is live in Edge 150.
