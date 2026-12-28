@@ -738,6 +738,10 @@ To <dfn>update the tools ready state</dfn> given a {{Document}} |document|, run 
 1. [=parallel queue/Enqueue steps=] on the [=WebMCP parallel queue=] to [=update the tool sources
    of a browsing context=] given |browsingContext|.
 
+Issue(#374): Changes made in the same task are not batched. If a document that is ready registers a
+tool and then calls {{ToolManager/waitForToolsUntil()}}, a {{ToolSource}} can list that tool with
+{{ToolSource/ready}} being true, before it learns that more tools are coming.
+
 </div>
 
 <div algorithm>
@@ -1133,6 +1137,10 @@ Each {{ToolManager}} object has an <dfn for=ToolManager>associated {{Document}}<
     reading the document's tools. Each call keeps the document's tools not ready until its
     <var ignore>promise</var> settles or its timeout elapses, whichever comes first. The document's
     tools are considered ready once every call has finished this way.</p>
+
+    <p>Call this before registering or unregistering the tools that <var ignore>promise</var> covers.
+    Each of those calls can be observed on its own, so a {{ToolSource}} could otherwise list the
+    first changes while its {{ToolSource/ready}} is still true.</p>
   </dd>
 
 </dl>
@@ -1158,6 +1166,27 @@ Each {{ToolManager}} object has an <dfn for=ToolManager>associated {{Document}}<
   })();
 
   window.toolManager.waitForToolsUntil(toolsRegistered);
+  ```
+</div>
+
+<div class=example id=replacing-tools>
+  The following replaces a document's tools, for example when a single-page app changes routes. It
+  calls {{ToolManager/waitForToolsUntil()}} first, so that no {{ToolSource}} is
+  {{ToolSource/ready}} with only some of the changes:
+
+  ```js
+  function replaceTools(oldToolsController, newTools) {
+    const { promise, resolve } = Promise.withResolvers();
+    window.toolManager.waitForToolsUntil(promise);
+
+    oldToolsController.abort();
+
+    const controller = new AbortController();
+    Promise.allSettled(newTools.map(tool =>
+      window.toolManager.registerTool(tool, { signal: controller.signal })
+    )).then(resolve);
+    return controller;
+  }
   ```
 </div>
 
