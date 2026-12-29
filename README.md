@@ -505,7 +505,7 @@ As the WebMCP proposal continues to evolve with community and stakeholder feedba
 
 - **Transferable/streamable tool inputs and outputs**: AI models inherently support streaming data. WebMCP should consider enabling streaming tool inputs and outputs (such as chunked generation or large data transfers) without blocking on a massive copy, as well as supporting transferable values in `Tool#execute()`. See [Issue #82](https://github.com/webmachinelearning/webmcp/issues/82), [Issue #432](https://github.com/webmachinelearning/webmcp/issues/432), [MCP discussion](https://github.com/modelcontextprotocol/modelcontextprotocol/discussions/263), and [MCP Apps streaming tool inputs](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx#notifications-host--view).
 
-- **Composed tool sets and cross-tab execution**: Collecting tools from relevant descendant frames (solving query-root frame selection and Shadow DOM encapsulation so embedders don't leak internal frames) and executing tools across tabs or popups. See [Issue #227](https://github.com/webmachinelearning/webmcp/issues/227).
+- **Composed tool sets**: Collecting tools from relevant descendant frames. See [Issue #446](https://github.com/webmachinelearning/webmcp/issues/446).
 
 - **Worker and Service Worker integration**: Extending `ToolManager` to `WorkerGlobalScope` (and letting `ToolSource` observe a `Worker`), and extending WebMCP to background Service Workers to allow agents to discover and invoke tools on sites the user doesn't currently have open—detailed in the supplementary [Service Workers Explainer](./docs/service-workers.md).
 
