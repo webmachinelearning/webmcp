@@ -750,7 +750,8 @@ ignore>error</var>, and a [=tool rejection=]-or-null <var ignore>rejection</var>
      window.toolManager.registerTool({
        ...,
        naturalLanguageProperties: {..., inputSchema: oldInputSchema},
-     }, {signal: ac.signal});
+       signal: ac.signal,
+     });
 
      // -- Executing document. --
      const toolSource = new ToolSource(ownerWindow);
@@ -944,8 +945,8 @@ a [=unique internal value=] |tool id|, run these steps:
 
 1. [=Assert=]: |tool map|[|tool id|] [=map/exists=].
 
-   Note: These steps only run as the abort steps of the {{ToolManagerRegisterToolOptions/signal}}
-   passed to the {{ToolManager/registerTool()}} call that registered the tool identified by
+   Note: These steps only run as the abort steps of the {{ToolManagerTool/signal}} passed to the
+   {{ToolManager/registerTool()}} call that registered the tool identified by
    |tool id|. Since {{AbortSignal}}s only abort at most once, and nothing else removes tools from
    the |tool map|, we can guarantee that the tool we're targeting is still registered.
 
@@ -953,7 +954,7 @@ a [=unique internal value=] |tool id|, run these steps:
 
    Note: Unregistering a tool does not cancel an execution that has already reached the [=invoke the
    execute callback=] steps, even when the {{ToolExecuteCallback}} itself performs the
-   unregistration. The registration-time {{ToolManagerRegisterToolOptions/signal}} only controls
+   unregistration. The registration-time {{ToolManagerTool/signal}} only controls
    tool availability, while the execution-time {{ToolExecuteOptions/signal}} controls
    the lifetime of a specific invocation.
 
@@ -962,7 +963,7 @@ a [=unique internal value=] |tool id|, run these steps:
 
 1. If |targetDocument| is not [=Document/fully active=], then return.
 
-   Note: This can happen if a tool's {{ToolManagerRegisterToolOptions/signal}} is aborted after
+   Note: This can happen if a tool's {{ToolManagerTool/signal}} is aborted after
    |targetDocument| has been removed from its [=navigable=], for example because its
    <{iframe}> was removed. The {{ToolSource}}s that tracked |targetDocument|'s [=Document/browsing
    context=] were already told that its tools went away.
@@ -1075,7 +1076,7 @@ It is obtained from {{Window/toolManager}}. Tools registered with it are discove
 <xmp class="idl">
 [Exposed=Window, SecureContext]
 interface ToolManager {
-  Promise<undefined> registerTool(ToolManagerTool tool, optional ToolManagerRegisterToolOptions options = {});
+  Promise<undefined> registerTool(ToolManagerTool tool);
   undefined waitForToolsUntil(Promise<any> promise);
 };
 </xmp>
@@ -1087,7 +1088,7 @@ Each {{ToolManager}} object has an <dfn for=ToolManager>associated {{Document}}<
 {{Document}} whose [=Document/associated ToolManager|associated <code>ToolManager</code>=] it is.
 
 <dl class="domintro">
-  <dt><code>window.{{Window/toolManager}}.{{ToolManager/registerTool(tool, options)}}</code></dt>
+  <dt><code>window.{{Window/toolManager}}.{{ToolManager/registerTool(tool)}}</code></dt>
   <dd>
     <p>Registers a tool that other documents can discover and invoke. If
     {{ToolManagerTool/naturalLanguageProperties}} is given, the tool is also exposed to the
@@ -1136,8 +1137,7 @@ Each {{ToolManager}} object has an <dfn for=ToolManager>associated {{Document}}<
 </div>
 
 <div algorithm>
-The <dfn method for=ToolManager>registerTool(<var>tool</var>, <var>options</var>)</dfn> method steps
-are:
+The <dfn method for=ToolManager>registerTool(<var>tool</var>)</dfn> method steps are:
 
 1. Let |global| be [=this=]'s [=relevant global object=].
 
@@ -1221,13 +1221,13 @@ are:
    Note: Similarly, script run while serializing the {{NaturalLanguageProperties/inputSchema}} or
    {{NaturalLanguageProperties/outputSchema}} can register another tool named |tool name|.
 
-1. If |options|'s {{ToolManagerRegisterToolOptions/signal}} [=map/exists=] and is
-   [=AbortSignal/aborted=], then return [=a promise rejected with=] |options|'s
-   {{ToolManagerRegisterToolOptions/signal}}'s [=AbortSignal/abort reason=].
+1. If |tool|'s {{ToolManagerTool/signal}} [=map/exists=] and is [=AbortSignal/aborted=], then
+   return [=a promise rejected with=] |tool|'s {{ToolManagerTool/signal}}'s [=AbortSignal/abort
+   reason=].
 
 1. Let |exposed origins| be an empty [=list=] of [=origins=].
 
-1. [=list/For each=] |origin| of |options|'s {{ToolManagerRegisterToolOptions/exposedToOrigins}}:
+1. [=list/For each=] |origin| of |tool|'s {{ToolManagerTool/exposedToOrigins}}:
 
    1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
 
@@ -1239,11 +1239,11 @@ are:
 
 1. Let |composition under ancestors| be an empty [=list=] of [=origins=].
 
-1. If |options|'s {{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}} is « "<code>*</code>"
+1. If |tool|'s {{ToolManagerTool/composedUnderAncestorOrigins}} is « "<code>*</code>"
    », then set |composition under ancestors| to "<code>any</code>".
 
-1. Otherwise, [=list/for each=] |origin| of |options|'s
-   {{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}}:
+1. Otherwise, [=list/for each=] |origin| of |tool|'s
+   {{ToolManagerTool/composedUnderAncestorOrigins}}:
 
    1. Let |parsedURL| be the result of running the [=URL parser=] on |origin|.
 
@@ -1257,9 +1257,9 @@ are:
 
 1. Let |tool id| be a new [=unique internal value=].
 
-1. If |options|'s {{ToolManagerRegisterToolOptions/signal}} [=map/exists=], then:
+1. If |tool|'s {{ToolManagerTool/signal}} [=map/exists=], then:
 
-   1. Let |signal| be |options|'s {{ToolManagerRegisterToolOptions/signal}}.
+   1. Let |signal| be |tool|'s {{ToolManagerTool/signal}}.
 
    1. [=Assert=]: |signal| is not [=AbortSignal/aborted=].
 
@@ -1351,13 +1351,17 @@ The <dfn method for=ToolManager>waitForToolsUntil(<var>promise</var>)</dfn> meth
 
 <h4 id="tool-manager-tool">ToolManagerTool Dictionary</h4>
 
-The {{ToolManagerTool}} dictionary describes a tool registered with {{ToolManager/registerTool()}}.
+The {{ToolManagerTool}} dictionary describes a tool registered with {{ToolManager/registerTool()}},
+including which {{Document}}s it is exposed to and the {{AbortSignal}} that unregisters it.
 
 <xmp class="idl">
 dictionary ToolManagerTool {
   required DOMString name;
   NaturalLanguageProperties naturalLanguageProperties;
   required ToolExecuteCallback execute;
+  sequence<USVString> exposedToOrigins = [];
+  sequence<USVString> composedUnderAncestorOrigins = [];
+  AbortSignal signal;
 };
 
 dictionary NaturalLanguageProperties {
@@ -1424,6 +1428,26 @@ callback ToolExecuteCallback = Promise<any> (object inputObject, ToolExecuteCall
     the input parameters and execution options.
 
     <p>The function can be asynchronous and return a promise, in which case the [=agent=] will receive the result once the promise is resolved.
+  </dd>
+
+  <dt><code><var ignore>tool</var>["{{ToolManagerTool/exposedToOrigins}}"]</code></dt>
+  <dd>
+    <p>An array of origins that control which documents this tool is exposed to. An empty list only
+    exposes the tool to same-origin documents.
+  </dd>
+
+  <dt><code><var ignore>tool</var>["{{ToolManagerTool/composedUnderAncestorOrigins}}"]</code></dt>
+  <dd>
+    <p>An array of origins that this document's ancestors can have for the tool to be exposed to the
+    [=browser agent=] together with the ancestors' tools and content; see
+    [[#browser-agent-exposure]]. Every ancestor needs to be same-origin with this document or have
+    an origin in the list. An empty list allows only same-origin ancestors, and a list with only
+    "<code>*</code>" allows ancestors of any origin.
+  </dd>
+
+  <dt><code><var ignore>tool</var>["{{ToolManagerTool/signal}}"]</code></dt>
+  <dd>
+    <p>An {{AbortSignal}} that unregisters the tool when aborted.
   </dd>
 </dl>
 
@@ -1542,36 +1566,6 @@ The {{ToolExecuteCallbackOptions}} dictionary carries options passed to a tool's
 <dl class="domintro">
   : <code><var ignore>options</var>["{{ToolExecuteCallbackOptions/signal}}"]</code>
   :: An {{AbortSignal}} that communicates when the execution of the tool has been cancelled.
-</dl>
-
-<h4 id="tool-manager-register-tool-options">ToolManagerRegisterToolOptions Dictionary</h4>
-
-The {{ToolManagerRegisterToolOptions}} dictionary carries information pertaining to a tool's
-registration, in contrast with the {{ToolManagerTool}} dictionary which carries the tool definition
-itself.
-
-<xmp class="idl">
-dictionary ToolManagerRegisterToolOptions {
-  sequence<USVString> exposedToOrigins = [];
-  sequence<USVString> composedUnderAncestorOrigins = [];
-  AbortSignal signal;
-};
-</xmp>
-
-<dl class="domintro">
-  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/exposedToOrigins}}"]</code>
-  :: An array of origins that control which documents this tool is exposed to. An empty list only
-     exposes the tool to same-origin documents.
-
-  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}}"]</code>
-  :: An array of origins that this document's ancestors can have for the tool to be exposed to the
-     [=browser agent=] together with the ancestors' tools and content; see
-     [[#browser-agent-exposure]]. Every ancestor needs to be same-origin with this document or have
-     an origin in the list. An empty list allows only same-origin ancestors, and a list with only
-     "<code>*</code>" allows ancestors of any origin.
-
-  : <code><var ignore>options</var>["{{ToolManagerRegisterToolOptions/signal}}"]</code>
-  :: An {{AbortSignal}} that unregisters the tool when aborted.
 </dl>
 
 <h3 id="tool-source-interface">ToolSource Interface</h3>
@@ -2538,7 +2532,7 @@ The "{{tool-composition}}" feature controls whether the [=browser agent=] can us
 registered by a {{Document}} together with the tools and content of other [=origins=] in the
 frame tree; see [[#browser-agent-exposure]]. It does not gate any of the APIs in this
 specification: whether tools are exposed to other {{Document}}s is
-controlled by {{ToolManagerRegisterToolOptions/exposedToOrigins}} and
+controlled by {{ToolManagerTool/exposedToOrigins}} and
 {{ToolSourceOptions/fromOrigins}}.
 
 <h2 id="interaction-with-agents">Interaction with agents</h2>
@@ -3131,20 +3125,20 @@ changes to, or execute a tool unless two independent access-control gates are sa
 
 <ol>
   <li>
-    <strong>Tool Provider Opt-In ({{ToolManagerRegisterToolOptions/exposedToOrigins}})</strong>: A
+    <strong>Tool Provider Opt-In ({{ToolManagerTool/exposedToOrigins}})</strong>: A
     {{Document}} registering a tool must explicitly opt in to cross-origin exposure by specifying
-    the permitted caller [=origins=] in {{ToolManagerRegisterToolOptions/exposedToOrigins}}. Each listed
+    the permitted caller [=origins=] in {{ToolManagerTool/exposedToOrigins}}. Each listed
     [=origin=] must be a valid, [$is origin potentially trustworthy?|potentially trustworthy$]
     [=origin=]. During both discovery ({{ToolSource}}) and invocation
     ({{Tool/execute()}}), the [=user agent=] evaluates the [=tool is exposed to an
     origin=] algorithm, ensuring that only callers whose [=Document/origin=] is [=same origin=] with
-    the tool owner or explicitly listed in {{ToolManagerRegisterToolOptions/exposedToOrigins}} can access
+    the tool owner or explicitly listed in {{ToolManagerTool/exposedToOrigins}} can access
     the tool.
   </li>
   <li>
     <strong>Tool Consumer Opt-In ({{ToolSourceOptions/fromOrigins}})</strong>: Even when an
     embedded cross-origin {{Document}} has exposed a tool to its parent [=origin=] via
-    {{ToolManagerRegisterToolOptions/exposedToOrigins}}, a {{ToolSource}} only lists tools from [=same
+    {{ToolManagerTool/exposedToOrigins}}, a {{ToolSource}} only lists tools from [=same
     origin=] {{Document}}s by default. To discover tools from a cross-origin {{Document}}, the
     calling {{Document}} must also explicitly list the target [=origin=] in
     {{ToolSourceOptions/fromOrigins}}.
@@ -3152,10 +3146,10 @@ changes to, or execute a tool unless two independent access-control gates are sa
 </ol>
 
 **Why Two-Sided Opt-In Matters**: Requiring mutual consent from both the tool provider
-({{ToolManagerRegisterToolOptions/exposedToOrigins}}) and the tool consumer
+({{ToolManagerTool/exposedToOrigins}}) and the tool consumer
 ({{ToolSourceOptions/fromOrigins}}) prevents both unauthorized cross-origin actuation and
 unsolicited tool-list pollution. Without provider opt-in
-({{ToolManagerRegisterToolOptions/exposedToOrigins}}), a malicious parent page could invoke internal tools
+({{ToolManagerTool/exposedToOrigins}}), a malicious parent page could invoke internal tools
 inside an embedded third-party widget that were intended only for [=same origin=] use. Conversely,
 without consumer opt-in ({{ToolSourceOptions/fromOrigins}}), a compromised or untrusted
 third-party <{iframe}> could unilaterally expose tools with deceptive names or prompt-injected
@@ -3170,20 +3164,16 @@ const toolSource = new ToolSource(iframe.contentWindow, {
 
 // 2. Child iframe (https://widget.example.org) explicitly exposes the tool
 //    to the parent origin via `exposedToOrigins`:
-await window.toolManager.registerTool(
-  {
-    name: "generate-chart",
-    naturalLanguageProperties: {
-      description: "Renders a chart inside the widget",
-      inputSchema: { type: "object", properties: { data: { type: "array" } } },
-      outputSchema: { /* ... */ }
-    },
-    execute: async ({ data }) => { /* ... */ }
+await window.toolManager.registerTool({
+  name: "generate-chart",
+  naturalLanguageProperties: {
+    description: "Renders a chart inside the widget",
+    inputSchema: { type: "object", properties: { data: { type: "array" } } },
+    outputSchema: { /* ... */ }
   },
-  {
-    exposedToOrigins: ["https://app.example.com"]
-  }
-);
+  execute: async ({ data }) => { /* ... */ },
+  exposedToOrigins: ["https://app.example.com"]
+});
 ```
 
 <h5 id="browser-agent-cross-origin-composition">Composing Cross-Origin Tools for the Browser Agent</h5>
@@ -3191,7 +3181,7 @@ await window.toolManager.registerTool(
 The [=browser agent=] acts on a page as a whole, so the tools of an embedded cross-origin
 {{Document}} are composed with the tools and content of its ancestors. This is a separate trust
 decision from exposing tools to other {{Document}}s with
-{{ToolManagerRegisterToolOptions/exposedToOrigins}}, so it also requires opt-in from both sides (see
+{{ToolManagerTool/exposedToOrigins}}, so it also requires opt-in from both sides (see
 [[#browser-agent-exposure]]):
 
 <ol>
@@ -3205,13 +3195,13 @@ decision from exposing tools to other {{Document}}s with
   </li>
   <li>
     <strong>Embedded Document Opt-In
-    ({{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}})</strong>: Embedding is allowed by
+    ({{ToolManagerTool/composedUnderAncestorOrigins}})</strong>: Embedding is allowed by
     default, unless a {{Document}} opts out (for example with the CSP
     <code>frame-ancestors</code> directive). Without its own opt-in, a {{Document}} embedded by an
     attacker's page could have its tools used by the [=browser agent=] alongside attacker-controlled
     content. So a tool is only exposed to the [=browser agent=] if every ancestor is [=same origin=]
     with the tool's {{Document}} or is listed in the tool's
-    {{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}}.
+    {{ToolManagerTool/composedUnderAncestorOrigins}}.
   </li>
 </ol>
 
@@ -3221,16 +3211,12 @@ decision from exposing tools to other {{Document}}s with
 
 // 2. Child iframe (https://widget.example.org) allows its tool to be composed under
 //    the parent origin:
-await window.toolManager.registerTool(
-  {
-    name: "generate-chart",
-    naturalLanguageProperties: { /* ... */ },
-    execute: async ({ data }) => { /* ... */ }
-  },
-  {
-    composedUnderAncestorOrigins: ["https://app.example.com"]
-  }
-);
+await window.toolManager.registerTool({
+  name: "generate-chart",
+  naturalLanguageProperties: { /* ... */ },
+  execute: async ({ data }) => { /* ... */ },
+  composedUnderAncestorOrigins: ["https://app.example.com"]
+});
 ```
 
 <h5 id="same-origin-residual-risks">Residual Risks</h5>
@@ -3241,7 +3227,7 @@ remain:
 <ul>
   <li>
     <strong>Direct Cross-Origin Exposure</strong>: Even when two [=origins=] mutually opt in via
-    {{ToolManagerRegisterToolOptions/exposedToOrigins}} and {{ToolSourceOptions/fromOrigins}},
+    {{ToolManagerTool/exposedToOrigins}} and {{ToolSourceOptions/fromOrigins}},
     they remain separate trust domains: tool providers must still treat caller-supplied arguments as
     untrusted input, and callers must treat cross-origin tool descriptions and return values as
     untrusted data (see [[#prompt-injection]]). Additionally, because a {{ToolSource}} follows its
@@ -3288,7 +3274,7 @@ listed are not [=allowed to use=] the feature, even if an <{iframe}>'s <{iframe/
 delegates it (for example, in markup injected into the page), so their tools are not exposed to
 the [=browser agent=]; see [[#browser-agent-exposure]]. This does not stop documents from
 registering tools, or from exposing them to other documents with
-{{ToolManagerRegisterToolOptions/exposedToOrigins}}.
+{{ToolManagerTool/exposedToOrigins}}.
 
 <h4 id="mitigation-embedded-document-opt-in">Limiting Exposure to the Browser Agent with Embedded Document Opt-In</h4>
 
@@ -3303,11 +3289,12 @@ could then steer the [=browser agent=] into invoking the embedded document's too
 user's interests; see [[#prompt-injection]].
 
 **How:** Tool authors should register tools with
-{{ToolManagerRegisterToolOptions/composedUnderAncestorOrigins}} listing only the origins of the
+{{ToolManagerTool/composedUnderAncestorOrigins}} listing only the origins of the
 pages expected to embed the document, for example:
 
 ```js
-await window.toolManager.registerTool(tool, {
+await window.toolManager.registerTool({
+  ...tool,
   composedUnderAncestorOrigins: ["https://app.example.com"]
 });
 ```
