@@ -132,7 +132,7 @@ Call `window.toolManager.registerTool(tool)` with `naturalLanguageProperties` to
 
 - **`name`** (required): `1`–`128` characters matching `[A-Za-z0-9_.-]`, unique within the document.
 - **`naturalLanguageProperties.title`** (optional): Short human-readable label for user-agent UI (recommended to localize to `navigator.language`).
-- **`naturalLanguageProperties.description`** (required, non-empty): Natural language description telling agents what the tool does and when to call it.
+- **`naturalLanguageProperties.description`** (required): Natural language description telling agents what the tool does and when to call it. It must not be empty or consist only of ASCII whitespace.
 - **`naturalLanguageProperties.inputSchema` / `outputSchema`** (required): JSON-serializable objects describing the expected input and output using [JSON Schema](https://json-schema.org/draft/2020-12/json-schema-core.html).
 - **`naturalLanguageProperties.annotations`** (optional): Behavioral hints in [`ToolAnnotations`](https://webmachinelearning.github.io/webmcp/#dictdef-toolannotations). Each one defaults to `"unknown"`, so agents can tell a hint the author left out apart from one they chose:
 
@@ -172,7 +172,7 @@ await window.toolManager.registerTool({
 });
 ```
 
-`registerTool()` returns a `Promise<undefined>` that resolves once the browser records the registration. It rejects with `InvalidStateError` (inactive document, duplicate or invalid `name`, or empty `description`), `TypeError` (invalid/unserializable schema object), `SecurityError` (non-trustworthy origin in `exposedToOrigins` or `composedUnderAncestorOrigins`, or `"*"` mixed with origins), or `signal.reason` if `signal` is already aborted.
+`registerTool()` returns a `Promise<undefined>` that resolves once the browser records the registration. It rejects with `InvalidStateError` (inactive document, duplicate or invalid `name`, or invalid `description`), `TypeError` (invalid/unserializable schema object), `SecurityError` (non-trustworthy origin in `exposedToOrigins` or `composedUnderAncestorOrigins`, or `"*"` mixed with origins), or `signal.reason` if `signal` is already aborted.
 
 ### Generic Web-to-Web Tools (Structured-Cloneable I/O)
 
