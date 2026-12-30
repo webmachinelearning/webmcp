@@ -744,12 +744,10 @@ ignore>error</var>, and a [=tool rejection=]-or-null <var ignore>rejection</var>
     <div class=example id=unregistration-execution-race>
      <xmp class=language-js>
      // -- Tool owner document. --
-     const oldInputSchema = {...};
-     const newInputSchema = {...};
      const ac = new AbortController();
-     window.toolManager.registerTool({
-       ...,
-       naturalLanguageProperties: {..., inputSchema: oldInputSchema},
+     await window.toolManager.registerTool({
+       name: "my_tool",
+       execute: () => "old",
        signal: ac.signal,
      });
 
@@ -759,18 +757,17 @@ ignore>error</var>, and a [=tool rejection=]-or-null <var ignore>rejection</var>
      const [oldTool] = toolSource.tools;
 
      // -- Tool owner document. --
-     // Unregister, and quickly re-register with an updated input schema.
+     // Unregister, and quickly re-register under the same name.
      ac.abort();
      window.toolManager.registerTool({
-       ...,
-       naturalLanguageProperties: {..., inputSchema: newInputSchema},
+       name: "my_tool",
+       execute: () => "new",
      });
 
      // -- Executing document. --
-     //
-     // `oldTool` refers to the old tool, so this rejects with a "NotFoundError"
-     // DOMException rather than executing the new tool.
-     oldTool.execute({a: 10});
+     // `oldTool` refers to the unregistered tool, so this rejects with a
+     // "NotFoundError" DOMException rather than executing the new tool.
+     await oldTool.execute();
      </xmp>
     </div>
    </div>
