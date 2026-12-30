@@ -1096,8 +1096,8 @@ Each {{ToolManager}} object has an <dfn for=ToolManager>associated {{Document}}<
 
     <p>Returns a rejected promise if a tool with the same name is already registered, or if the
     given {{ToolManagerTool/name}} is invalid. If {{ToolManagerTool/naturalLanguageProperties}} is
-    given, also returns a rejected promise if its {{NaturalLanguageProperties/description}} is the
-    empty string, or if its {{NaturalLanguageProperties/inputSchema}} or
+    given, also returns a rejected promise if its {{NaturalLanguageProperties/description}} is
+    empty or contains only [=ASCII whitespace=], or if its {{NaturalLanguageProperties/inputSchema}} or
     {{NaturalLanguageProperties/outputSchema}} is invalid.</p>
   </dd>
 
@@ -1166,8 +1166,9 @@ The <dfn method for=ToolManager>registerTool(<var>tool</var>)</dfn> method steps
 
    1. Let |nlp| be |tool|'s {{ToolManagerTool/naturalLanguageProperties}}.
 
-   1. If |nlp|'s {{NaturalLanguageProperties/description}} is the empty string, then return [=a
-      promise rejected with=] an "{{InvalidStateError}}" {{DOMException}}.
+   1. If the result of [=strip leading and trailing ASCII whitespace|stripping leading and trailing
+      ASCII whitespace=] from |nlp|'s {{NaturalLanguageProperties/description}} is the empty
+      string, then return [=a promise rejected with=] an "{{InvalidStateError}}" {{DOMException}}.
 
    1. Let |stringified input schema| be the result of [=serializing a tool schema=] given |nlp|'s
       {{NaturalLanguageProperties/inputSchema}}. If [=serializing a tool schema=] threw an
