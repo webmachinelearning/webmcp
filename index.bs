@@ -777,28 +777,28 @@ ignore>error</var>, and a [=tool rejection=]-or-null <var ignore>rejection</var>
 
 1. Let |tool| be |toolMap|[|toolId|].
 
+1. [=Assert=]: |input| is a [=string=] if and only if |tool|'s [=tool definition/natural language
+   properties=] is not null.
+
 1. Run |tool|'s [=tool definition/execute steps=] given |targetDocument|, |input|,
    |completionSteps|, and |uuid|.
 
 </div>
 
 <div algorithm>
-To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a {{Document}}
-|targetDocument|, a [=serialized tool value=] |input|, an algorithm |completionSteps|, and a
-[=unique internal value=] |uuid|, run these steps:
+To <dfn>invoke the execute callback</dfn>, given a {{ToolExecuteCallback}} |executeCallback|, a
+{{Document}} |targetDocument|, a [=serialized tool value=] |input|, an algorithm |completionSteps|,
+and a [=unique internal value=] |uuid|, run these steps:
 
 1. [=Assert=]: these steps are running on |targetDocument|'s [=relevant agent=]'s [=agent/event
    loop=].
-
-1. [=Assert=]: |input| is a [=string=] if and only if |tool|'s
-   {{ToolManagerTool/naturalLanguageProperties}} [=map/exists=].
 
 1. Let |inputObject| be null.
 
 1. If |input| is a [=string=], then:
 
    1. Set |inputObject| to the result of [=parse a JSON string to a JavaScript value=], in
-      |tool|'s {{ToolManagerTool/execute}}'s [=relevant realm=], given |input|.
+      |executeCallback|'s [=relevant realm=], given |input|.
 
    1. [=Assert=]: this did not throw an exception, and |inputObject| [=Object type|is an Object=].
 
@@ -807,15 +807,15 @@ To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a
 
 1. Otherwise:
 
-   1. Let |deserializeResult| be [$Completion$]([$StructuredDeserialize$](|input|, |tool|'s
-      {{ToolManagerTool/execute}}'s [=relevant realm=])).
+   1. Let |deserializeResult| be [$Completion$]([$StructuredDeserialize$](|input|,
+      |executeCallback|'s [=relevant realm=])).
 
    1. If |deserializeResult| is an [=abrupt completion=], then [=parallel queue/enqueue steps=] on
       the [=WebMCP parallel queue=] to run |completionSteps| given null, [=tool execution
       error/undeserializable input=], and null, and return.
 
       Note: Deserialization can fail if, for example, |input| contains a platform object whose
-      interface is not exposed in |tool|'s {{ToolManagerTool/execute}}'s [=relevant realm=], a
+      interface is not exposed in |executeCallback|'s [=relevant realm=], a
       {{FileSystemHandle}} and the caller is not [=same origin=] with |targetDocument|, or a
       {{SharedArrayBuffer}} and |targetDocument| is in a different [=agent cluster=] than the
       caller.
@@ -843,8 +843,8 @@ To <dfn>invoke the execute callback</dfn>, given a {{ToolManagerTool}} |tool|, a
    : {{ToolExecuteCallbackOptions/signal}}
    :: |controller|'s [=AbortController/signal=]
 
-1. Let |toolPromise| be the result of [=invoke|invoking=] |tool|'s {{ToolManagerTool/execute}} with
-   |inputObject| and |options|.
+1. Let |toolPromise| be the result of [=invoke|invoking=] |executeCallback| with |inputObject|
+   and |options|.
 
 1. [=promise/React=] to |toolPromise|:
 
@@ -1269,6 +1269,8 @@ The <dfn method for=ToolManager>registerTool(<var>tool</var>)</dfn> method steps
 
       1. [=Reject=] |promise| with |signal|'s [=AbortSignal/abort reason=].
 
+1. Let |executeCallback| be |tool|'s {{ToolManagerTool/execute}}.
+
 1. Let |tool definition| be a new [=tool definition=], with the following [=struct/items=]:
 
    : [=tool definition/tool id=]
@@ -1283,7 +1285,8 @@ The <dfn method for=ToolManager>registerTool(<var>tool</var>)</dfn> method steps
    : [=tool definition/execute steps=]
    :: An algorithm that takes a {{Document}} |targetDocument|, a [=serialized tool value=] |input|,
       an algorithm |completionSteps|, and a [=unique internal value=] |uuid|, and [=invokes the
-      execute callback=] given |tool|, |targetDocument|, |input|, |completionSteps|, and |uuid|.
+      execute callback=] given |executeCallback|, |targetDocument|, |input|, |completionSteps|, and
+      |uuid|.
 
    : [=tool definition/exposed origins=]
    :: |exposed origins|
