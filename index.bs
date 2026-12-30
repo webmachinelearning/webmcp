@@ -1094,11 +1094,12 @@ Each {{ToolManager}} object has an <dfn for=ToolManager>associated {{Document}}<
     {{ToolManagerTool/naturalLanguageProperties}} is given, the tool is also exposed to the
     [=browser agent=].</p>
 
-    <p>Returns a rejected promise if a tool with the same name is already registered, or if the
-    given {{ToolManagerTool/name}} is invalid. If {{ToolManagerTool/naturalLanguageProperties}} is
-    given, also returns a rejected promise if its {{NaturalLanguageProperties/description}} is
-    empty or contains only [=ASCII whitespace=], or if its {{NaturalLanguageProperties/inputSchema}} or
-    {{NaturalLanguageProperties/outputSchema}} is invalid.</p>
+    <p>Returns a rejected promise if a tool with the same name is already registered or if the
+    given {{ToolManagerTool/name}} is invalid. If
+    {{ToolManagerTool/naturalLanguageProperties}} is given, the promise is also rejected if its
+    {{NaturalLanguageProperties/description}} is empty or contains only [=ASCII whitespace=], or if
+    its {{NaturalLanguageProperties/inputSchema}} or {{NaturalLanguageProperties/outputSchema}} is
+    invalid.</p>
   </dd>
 
   <dt><code>window.{{Window/toolManager}}.{{ToolManager/waitForToolsUntil(promise)}}</code></dt>
@@ -1166,8 +1167,8 @@ The <dfn method for=ToolManager>registerTool(<var>tool</var>)</dfn> method steps
 
    1. Let |nlp| be |tool|'s {{ToolManagerTool/naturalLanguageProperties}}.
 
-   1. If the result of [=strip leading and trailing ASCII whitespace|stripping leading and trailing
-      ASCII whitespace=] from |nlp|'s {{NaturalLanguageProperties/description}} is the empty
+   1. If the result of [=stripping leading and trailing ASCII whitespace=] from
+      |nlp|'s {{NaturalLanguageProperties/description}} is the empty
       string, then return [=a promise rejected with=] an "{{InvalidStateError}}" {{DOMException}}.
 
    1. Let |stringified input schema| be the result of [=serializing a tool schema=] given |nlp|'s
